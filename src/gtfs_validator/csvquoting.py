@@ -33,9 +33,7 @@ from gtfs_validator.javatext import TRIM_CEILING, trim
 
 DELIMITER = ","
 QUOTE = '"'
-# A row ends at an unquoted line terminator. Both are at or below TRIM_CEILING, so the
-# whitespace skips have to exclude them explicitly or they would swallow the end of the row.
-ROW_END = "\r\n"
+ROW_END = "\n"
 
 
 class FieldQuoting(NamedTuple):
@@ -44,10 +42,13 @@ class FieldQuoting(NamedTuple):
     value: str | None = None
 
 
+def without_terminator(text: str) -> str:
+    return text[:-1].rstrip("\r") if text.endswith("\n") else text
+
+
 def field_quoting(text: str) -> list[FieldQuoting]:
-    """One entry per field in `text`, which is the raw source of a single row."""
-    if not text or text[0] in ROW_END:
-        # csv.reader yields no fields for a blank line, so there is nothing to line up with.
+    text = without_terminator(text)
+    if not text:
         return []
     fields: list[FieldQuoting] = []
     index = 0

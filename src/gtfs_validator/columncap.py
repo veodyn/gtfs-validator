@@ -51,7 +51,7 @@ UNLIMITED = -1
 MAX_HEADER_CHARS = 1024
 _QUOTE = '"'
 _DELIMITER = ","
-_ROW_BREAKS = ("\r", "\n")
+_ROW_BREAK = "\n"
 
 
 class _Field(Enum):
@@ -76,6 +76,7 @@ class ColumnCapScanner:
         self._column_index = 0
         self._length = 0
         self._content: list[str] = []
+        self._pending_whitespace: list[str] = []
 
     def scan(self, lines: Iterable[str]) -> Iterator[str]:
         for line in lines:
@@ -114,10 +115,10 @@ class ColumnCapScanner:
             self._after_close(character, offset)
         elif character == _DELIMITER:
             self._end_field()
-        elif character in _ROW_BREAKS:
+        elif character == _ROW_BREAK:
             self._end_row()
         elif state is _Field.BARE:
-            self._take(character, offset)
+            self._take_bare(character, offset)
         elif character <= TRIM_CEILING and not self._in_header:
             return
         elif character == _QUOTE:
@@ -133,7 +134,7 @@ class ColumnCapScanner:
             self._take(_QUOTE, offset)
         elif character == _DELIMITER:
             self._end_field()
-        elif character == "\n":
+        elif character == _ROW_BREAK:
             self._end_row()
         elif character <= TRIM_CEILING:
             self._state = _Field.AFTER_CLOSE
@@ -149,7 +150,7 @@ class ColumnCapScanner:
     def _after_close(self, character: str, offset: int) -> None:
         if character == _DELIMITER:
             self._end_field()
-        elif character == "\n":
+        elif character == _ROW_BREAK:
             self._end_row()
         elif character > TRIM_CEILING:
             raise UnescapedQuote(
@@ -164,6 +165,7 @@ class ColumnCapScanner:
         self._state = _Field.START
         self._length = 0
         self._content = []
+        self._pending_whitespace = []
 
     def _end_field(self) -> None:
         self._row_has_content = True
@@ -176,6 +178,15 @@ class ColumnCapScanner:
         self._row_has_content = False
         self._column_index = 0
         self._start_field()
+
+    def _take_bare(self, character: str, offset: int) -> None:
+        if character <= TRIM_CEILING and not self._in_header:
+            self._pending_whitespace.append(character)
+            return
+        for whitespace in self._pending_whitespace:
+            self._take(whitespace, offset)
+        self._pending_whitespace = []
+        self._take(character, offset)
 
     def _take(self, character: str, offset: int) -> None:
         self._length += utf16_length(character)

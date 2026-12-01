@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from collections.abc import Iterable, Iterator
 
 from gtfs_validator.columncap import (
@@ -29,6 +30,8 @@ from gtfs_validator.parsefailure import ParseFailure
 from gtfs_validator.table_status import TableLoad, TableStatus
 
 MAX_ROW_NUMBER = 1_000_000_000
+BARE_CARRIAGE_RETURNS = re.compile(r"(?<!\r)\r+(?![\r\n])")
+CARRIAGE_RETURN_STANDIN = "\ud800"
 
 Row = dict[str, object]
 Record = tuple[list[str], str]
@@ -50,12 +53,30 @@ def _is_skipped_line(text: str) -> bool:
     The exception is upstream's own: a whitespace line that ends the file *without* a terminator
     reaches the parser as a row of one empty column, and `empty_row` exists to describe it.
     """
-    return not trim(text) and text.endswith(("\n", "\r"))
+    return not trim(text) and text.endswith("\n")
+
+
+def _with_bare_carriage_returns_shielded(lines: Iterable[str]) -> Iterator[str]:
+    for line in lines:
+        if _has_bare_carriage_return(line):
+            line = BARE_CARRIAGE_RETURNS.sub(_standins_for, line)
+        yield line
+
+
+def _has_bare_carriage_return(text: str) -> bool:
+    return "\r" in text and text.count("\r") != text.count("\r\n")
+
+
+def _standins_for(match: re.Match[str]) -> str:
+    return CARRIAGE_RETURN_STANDIN * len(match.group())
 
 
 def _records(reader: Iterator[list[str]], source: RowText) -> Iterator[Record]:
     for values in reader:
-        yield values, source.take()
+        text = source.take()
+        if _has_bare_carriage_return(text):
+            values = [value.replace(CARRIAGE_RETURN_STANDIN, "\r") for value in values]
+        yield values, text
 
 
 class _ParseStop:
@@ -152,9 +173,9 @@ def _parsed_rows(
     max_chars_per_column: int,
     stop_on_header_errors: bool,
 ) -> Iterator[Row]:
-    text = io.TextIOWrapper(stream, encoding="utf-8-sig", errors="replace", newline="")
+    text = io.TextIOWrapper(stream, encoding="utf-8-sig", errors="replace", newline="\n")
     source = RowText(ColumnCapScanner(max_chars_per_column).scan(text))
-    records = _records(csv.reader(source), source)
+    records = _records(csv.reader(_with_bare_carriage_returns_shielded(source)), source)
     # Rows are numbered by physical line, not by record. A row holding a quoted newline
     # occupies more than one line and upstream reports the *last* of them: measured on a
     # stops.txt whose second row spans lines 2 and 3, where the jar puts new_line_in_value at
