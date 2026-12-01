@@ -147,14 +147,13 @@ def test_bounds_are_reported_with_upstreams_wording():
     assert only(notices, "number_out_of_range").context["fieldType"] == ("non-negative integer")
 
 
-def test_non_ascii_uses_columnname_not_fieldname():
-    # The canonical context for this one notice keys the column as columnName.
+def test_non_ascii_keys_its_column_as_fieldname():
     schema = schema_with(Field("stop_id", FieldType.ID, Presence.OPTIONAL))
     notices = NoticeContainer()
     type_row(schema, {"_row_number": 2, "stop_id": "café"}, notices)
     context = only(notices, "non_ascii_or_non_printable_char").context
-    assert context["columnName"] == "stop_id"
-    assert "fieldName" not in context
+    assert context["fieldName"] == "stop_id"
+    assert "columnName" not in context
 
 
 def test_replacement_character_is_an_error():

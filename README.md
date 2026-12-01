@@ -160,7 +160,7 @@ MobilityData and not endorsed by them. Notice codes, severities and context fiel
 names come from their Apache-2.0 project. The shared name describes what the
 software does; it is not a claim of origin.
 
-The pin is v8.0.1. `tools/check_upstream.py` reports when the validator or the
+The pin is v9.0.0. `tools/check_upstream.py` reports when the validator or the
 GTFS spec moves past it, and those are two different signals. Parity is with the
 jar, so a spec change MobilityData have merged but not shipped is recorded in
 `upstream/pending-spec-changes.md` and changes nothing here until a release

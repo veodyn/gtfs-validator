@@ -23,7 +23,7 @@ STOP = 0
 STATION = 1
 
 
-@file_rule(code="unused_station", severity=Severity.INFO)
+@file_rule(code="unused_station", severity=Severity.WARNING)
 def check(feed, ctx: Context) -> Iterator[Notice]:
     stations: dict[str, dict] = {}
     parents_of_stops: set[str] = set()
@@ -51,7 +51,7 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
             continue
         yield Notice(
             "unused_station",
-            Severity.INFO,
+            Severity.WARNING,
             {
                 "csvRowNumber": row["_row_number"],
                 "stopId": stop_id,

@@ -13,7 +13,7 @@ from gtfs_validator.schema import (
 
 def test_registry_covers_every_csv_table():
     schemas = load_schemas()
-    assert len(schemas) == 31
+    assert len(schemas) == 32
     assert "stop_times.txt" in schemas
     # The GeoJSON schema is not a CSV table and belongs to plan 5.
     assert "locations.geojson" not in schemas
@@ -36,13 +36,6 @@ def test_fares_v2_tables_are_known():
 
 
 def test_the_gtfs_files_enum_is_the_shorter_hand_maintained_list():
-    """23 names, and the eight it lacks are the point of generating it.
-
-    `GtfsFiles` is upstream's own enum, kept by hand beside 31 generated
-    descriptors, and `containsGtfsFileInSubfolder` is its only caller. Deriving the
-    subfolder check from the descriptors instead reported a nested booking_rules.txt
-    that the jar says nothing about.
-    """
     assert len(GTFS_FILES_ENUM) == 23
     assert GTFS_FILES_ENUM < KNOWN_FILES
     assert (
@@ -50,6 +43,7 @@ def test_the_gtfs_files_enum_is_the_shorter_hand_maintained_list():
             {
                 "booking_rules.txt",
                 "fare_leg_join_rules.txt",
+                "licenses.txt",
                 "location_group_stops.txt",
                 "location_groups.txt",
                 "networks.txt",

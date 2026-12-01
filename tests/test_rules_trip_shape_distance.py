@@ -84,6 +84,7 @@ def test_an_overrun_far_from_the_shape_end_is_an_error():
     assert fire(EXCEEDS, overrun()) == [
         {
             "tripId": "T",
+            "csvRowNumber": 2,
             "shapeId": "SH1",
             "maxTripDistanceTraveled": 200.0,
             "maxShapeDistanceTraveled": 100.0,
@@ -99,6 +100,7 @@ def test_an_overrun_near_the_shape_end_is_only_a_warning():
     assert fire(BELOW, overrun(last_stop="NEAR")) == [
         {
             "tripId": "T",
+            "csvRowNumber": 2,
             "shapeId": "SH1",
             "maxTripDistanceTraveled": 200.0,
             "maxShapeDistanceTraveled": 100.0,

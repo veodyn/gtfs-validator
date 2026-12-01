@@ -20,7 +20,7 @@ def test_manifest_carries_the_full_upstream_surface():
     assert accounted - manifest.codes == set(), (
         f"codes we account for that upstream no longer has: {sorted(accounted - manifest.codes)}"
     )
-    assert manifest.meta["tag"] == "v8.0.1"
+    assert manifest.meta["tag"] == "v9.0.0"
 
 
 def test_every_implemented_code_exists_upstream():

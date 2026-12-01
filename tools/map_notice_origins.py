@@ -157,7 +157,7 @@ def head_date(checkout: Path) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkout", required=True, help="upstream clone at the pin")
-    parser.add_argument("--tag", default="v8.0.1")
+    parser.add_argument("--tag", default="v9.0.0")
     parser.add_argument(
         "--commit-date",
         help="defaults to the checkout's own HEAD date; a constant here would go stale at the "

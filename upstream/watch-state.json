@@ -2,14 +2,14 @@
   "_note": "Last-seen upstream position, read and written by tools/check_upstream.py. Checked in on purpose: the position is reviewable and only moves inside a commit.",
   "validator": {
     "repo": "MobilityData/gtfs-validator",
-    "tag": "v8.0.1",
-    "commit": "d74d7177f9f7c6bc7adc69508bb939362f2cf770"
+    "tag": "v9.0.0",
+    "commit": "ec14104c710e0fc3cafb5e3263dc65e3a63e1602"
   },
   "spec": {
     "repo": "google/transit",
     "path": "gtfs/spec/en/reference.md",
-    "commit": "3c9e7b904b5035349622f03e11851e25c16d1d99",
-    "subject": "Update shapes.txt to be conditionally required and recommended otherwise (#660)"
+    "commit": "9e5344c220525ede6815d941ce0f14d64810fb7d",
+    "subject": "Add license information in the GTFS schedule feed (#607)"
   },
-  "checked": "2026-09-29"
+  "checked": "2026-12-01"
 }
