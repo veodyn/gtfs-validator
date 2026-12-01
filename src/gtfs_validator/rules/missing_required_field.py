@@ -35,7 +35,7 @@ from collections.abc import Iterator
 
 from gtfs_validator.context import Context
 from gtfs_validator.notices import Notice, Severity
-from gtfs_validator.rules._shared import translations
+from gtfs_validator.rules._shared import continuous_stopping, translations
 from gtfs_validator.rules._shared.conditional_agency_id import (
     FARE_LEG_JOIN_RULES,
     rows_missing_stop_peer,
@@ -65,9 +65,15 @@ def _missing(filename: str, row_number: int, field_name: str) -> Notice:
 def check(feed, ctx: Context) -> Iterator[Notice]:
     yield from _transfer_stop_ids(feed)
     yield from _stop_time_geography(feed)
+    yield from _fare_leg_join_stops(feed)
     yield from _in_seat_trip_ids(feed)
     yield from _translations(feed)
-    yield from _fare_leg_join_stops(feed)
+    yield from _trip_shape_ids(feed)
+
+
+def _trip_shape_ids(feed) -> Iterator[Notice]:
+    for row_number in continuous_stopping.shapeless_continuous_trip_rows(feed):
+        yield _missing(continuous_stopping.TRIPS, row_number, "shape_id")
 
 
 def _fare_leg_join_stops(feed) -> Iterator[Notice]:

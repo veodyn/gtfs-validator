@@ -68,17 +68,7 @@ def test_one_trip_can_draw_a_notice_per_matching_stop():
     assert [(row["stopId1"], row["stopSequence"]) for row in got] == [("A", 1), ("A2", 2)]
 
 
-def test_a_circular_trip_silences_every_trip_after_it():
-    """Upstream bug, measured on `headsign1`: T4 is circular and T5 then reports nothing.
-
-    The circular test is `return`, not `continue`, so it abandons the *whole validator* rather
-    than the trip. T5's headsign "Beta" names its own intermediate stop B and would otherwise
-    draw a notice; on the jar it does not. T1 and T3, which come before T4, are unaffected,
-    since their notices are already in the container.
-
-    This is upstream's behaviour rather than a divergence, so it belongs here and in the rule's
-    docstring rather than as a recorded divergence.
-    """
+def test_a_circular_trip_is_skipped_and_later_trips_are_still_checked():
     trips = [
         trip(2, "T1", "Alpha"),
         trip(5, "T4", "Alpha"),
@@ -89,25 +79,10 @@ def test_a_circular_trip_silences_every_trip_after_it():
         *stop_times("T4", "A", "B", "A"),
         *stop_times("T5", "A", "B", "C"),
     ]
-    assert [row["tripId"] for row in fire(trips, times)] == ["T1"]
+    assert [row["tripId"] for row in fire(trips, times)] == ["T1", "T5"]
 
 
-def test_the_circular_test_compares_ids_that_are_not_short():
-    """Also upstream: the circular test is `==` on two Strings rather than `equals`.
-
-    Reference equality would depend on the loader sharing the id instances, which is not a thing
-    a reader should assume. Measured on `headsign2`, whose circular trip U2 begins and ends at
-    `LONGISH_STOP_IDENTIFIER_0001`: it still silences U3, so the instances are shared and `==`
-    answers as equality would. A plain Python `==` is therefore the faithful port, and this test
-    exists to record that the question was asked and settled by measurement.
-
-    The two ids are deliberately **distinct objects** with equal values. Writing the same literal
-    twice would have CPython hand back one interned object, and then a rule using `is` would pass
-    this test too: the assertion would be about nothing. `"".join` builds a fresh string, and the
-    premise is asserted rather than assumed, since it depends on an implementation detail of the
-    interpreter that a future version is free to change. Confirmed by patching the rule to `is`
-    and watching this fail.
-    """
+def test_the_circular_test_compares_ids_by_value():
     first_id = "LONGISH_STOP_IDENTIFIER_0001"
     last_id = "".join(first_id)
     assert first_id == last_id and first_id is not last_id
@@ -118,29 +93,16 @@ def test_the_circular_test_compares_ids_that_are_not_short():
         *stop_times("U3", "A", "B", "C"),
     ]
     stops = [*STOPS, stop(first_id, "Delta")]
-    assert [row["tripId"] for row in fire(trips, times, stops)] == ["U1"]
+    assert [row["tripId"] for row in fire(trips, times, stops)] == ["U1", "U3"]
 
 
 def test_a_trip_with_no_headsign_is_skipped_before_the_circular_test():
-    """Measured on `headsign3`, trip V1: absent headsign *and* circular, and V2 still reports.
-
-    The order of the two guards is observable exactly here. If the headsign test came second, V1
-    would hit the `return` and silence the rest of the feed. Note that this depends on the cell
-    being *absent* rather than empty: the same trip with a whitespace-only headsign does silence
-    the feed, which is the presence module's business.
-    """
     trips = [trip(2, "V1", None), trip(3, "V2", "Beta")]
     times = [*stop_times("V1", "A", "B", "A"), *stop_times("V2", "A", "B", "C")]
     assert [row["tripId"] for row in fire(trips, times)] == ["V2"]
 
 
 def test_a_trip_with_fewer_than_two_stop_times_is_skipped_and_the_scan_continues():
-    """Measured on `headsign3`: V4 has one stop time, and V5 after it is still checked.
-
-    `continue` here rather than `return`, which is the one guard in this validator that does what
-    it looks like it does. A single stop time has no intermediate stop, and a trip with none is
-    another rule's notice.
-    """
     trips = [trip(5, "V4", "Alpha"), trip(6, "V5", "Beta")]
     times = [*stop_times("V4", "A"), *stop_times("V5", "A", "B", "C")]
     assert [row["tripId"] for row in fire(trips, times)] == ["V5"]
