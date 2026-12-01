@@ -6,14 +6,6 @@
 # The parallel stages are only correct if this passes: the merge order is the
 # feature, and "same notices, different order" is a defect here even though the
 # differential comparator would forgive it.
-#
-# system_errors.json is still compared byte for byte. report.json no longer can
-# be, because its `summary` carries a wall clock, an elapsed time and a memory
-# reading, so two runs of the same feed differ whatever the thread count. Those
-# four fields come from gtfs_validator.summary.RUN_DEPENDENT rather than a list kept
-# here, plus `threads`, which legitimately differs because varying it is the
-# whole point of this script. Everything else, including every other summary
-# field and the entire notices array, is still held to exact equality.
 set -uo pipefail
 FEED="$1"
 N="${2:-4}"

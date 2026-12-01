@@ -28,6 +28,7 @@ from gtfs_validator.notices import NoticeContainer
 from gtfs_validator.pipeline import run_validation
 from gtfs_validator.report import build_report, build_system_errors, dumps_json, write_text
 from gtfs_validator.summary import FeedFacts, Register, RunConfig, build_summary
+from gtfs_validator.summary.performance import PerformanceTracker
 from gtfs_validator.version import VERSION
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -188,6 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     register = Register.new()
     validated_at, today = _stamp()
     started = time.monotonic()
+    tracker = PerformanceTracker.begin()
     facts: FeedFacts | None = None
     opened = False
 
@@ -202,14 +204,15 @@ def main(argv: list[str] | None = None) -> int:
                 validation_date,
                 max(1, args.threads),
                 register,
+                tracker,
             )
 
+    validation_time_seconds = time.monotonic() - started if opened else None
+    performance = tracker.stop()
     register.register("validate")
     config = _config(args, validated_at, validation_date)
     report = {
-        "summary": build_summary(
-            config, facts, time.monotonic() - started if opened else None, register
-        ),
+        "summary": build_summary(config, facts, validation_time_seconds, register, performance),
         **build_report(notices),
     }
 

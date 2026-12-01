@@ -21,6 +21,12 @@ from gtfs_validator.rules.runner import run_rules
 from gtfs_validator.schema import load_schemas
 from gtfs_validator.store import FeedStore
 from gtfs_validator.summary import FeedFacts, Register, feed_facts
+from gtfs_validator.summary.performance import (
+    PHASE_FEED_METADATA,
+    PHASE_LOAD_TABLES,
+    PHASE_MULTI_FILE_VALIDATORS,
+    PerformanceTracker,
+)
 from gtfs_validator.table_status import TableLoad
 
 
@@ -32,6 +38,7 @@ def run_validation(
     validation_date: date | None = None,
     threads: int = 1,
     register: Register | None = None,
+    tracker: PerformanceTracker | None = None,
 ) -> tuple[FeedFacts | None, bool]:
     """Validate one feed. Returns the summary's feed half and whether the archive opened.
 
@@ -45,11 +52,13 @@ def run_validation(
     truncated archive is a runtime failure, and upstream still writes both
     reports for it rather than dying with a traceback.
     """
+    tracker = tracker or PerformanceTracker.begin()
     try:
         feed = open_feed(path)
     except Exception as exc:  # noqa: BLE001 - reported, not swallowed
         _system_error(system_errors, str(path), exc)
         return (None, False)
+    tracker.input_ready()
 
     schemas = load_schemas()
     facts: FeedFacts | None = None
@@ -69,6 +78,7 @@ def run_validation(
                 feed, path, schemas, store, notices, system_errors, country_code, threads
             )
             check_indexes(store, schemas, notices, loads)
+            tracker.lap(PHASE_LOAD_TABLES)
             if register is not None:
                 register.register("load_tables")
             # date.today is the default only. Upstream's DateForValidation is
@@ -87,6 +97,7 @@ def run_validation(
             # Agency.txt reaches the rules as agency.txt.
             present = frozenset(feed.entry_of)
             _run(store, work, notices, ctx, loads, present, system_errors, threads)
+            tracker.lap(PHASE_MULTI_FILE_VALIDATORS)
             if register is not None:
                 register.register("run_rules")
             # The summary reads the tables, so it happens before the store closes
@@ -100,6 +111,7 @@ def run_validation(
             # the archive spells it even though its notices say agency.txt.
             listing = frozenset(feed.root_files)
             facts = feed_facts(FeedView(store, loads, present), listing)
+            tracker.lap(PHASE_FEED_METADATA)
             if register is not None:
                 register.register("load_and_validate")
     except Exception as exc:  # noqa: BLE001 - reported, not swallowed
