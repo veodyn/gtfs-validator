@@ -21,7 +21,7 @@ from collections.abc import Iterator
 
 from gtfs_validator.context import Context
 from gtfs_validator.notices import Notice, Severity
-from gtfs_validator.rules._shared import translations
+from gtfs_validator.rules._shared import translation_routes, translations
 from gtfs_validator.rules.registry import file_rule
 
 CODE = "translation_foreign_key_violation"
@@ -29,11 +29,8 @@ CODE = "translation_foreign_key_violation"
 
 @file_rule(code=CODE, severity=Severity.ERROR)
 def check(feed, ctx: Context) -> Iterator[Notice]:
-    rows = translations.rows_of(feed)
-    if translations.first_pass_failed(rows):
-        return
     candidates = []
-    for row in translations.resolvable_rows(feed, rows):
+    for row in translation_routes.reference_rows(feed, translations.rows_of(feed)):
         keys = translations.key_columns(translations.parent_filename(row)) or ()
         wants_id, wants_sub_id = translations.expected_ids(keys)
         # A row whose ids do not match what the parent expects was already reported, either

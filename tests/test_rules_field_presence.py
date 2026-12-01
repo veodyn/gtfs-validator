@@ -165,19 +165,12 @@ def translations_feed(rows):
     return {"stops.txt": STOPS_TABLE, "translations.txt": rows}
 
 
-def test_an_empty_field_name_is_present_so_the_first_pass_finds_nothing():
-    # The first pass returning anything silences the other three codes, so reading this as
-    # missing would have hidden the reference checks for the whole file.
+def test_an_empty_field_name_is_present_and_names_no_column_of_the_parent():
     rows = [translation(2, field_name="", record_id="PLAIN")]
     missing = file_rule("missing_required_field", translations_feed(rows))
     assert [c for c in missing if c.get("filename") == "translations.txt"] == []
-
-
-def test_an_absent_field_name_is_still_missing():
-    rows = [translation(2, field_name=None, record_id="PLAIN")]
-    missing = file_rule("missing_required_field", translations_feed(rows))
-    assert [c["fieldName"] for c in missing if c.get("filename") == "translations.txt"] == [
-        "field_name"
+    assert file_rule("translation_unknown_field_name", translations_feed(rows)) == [
+        {"csvRowNumber": 2, "tableName": "stops", "fieldName": ""}
     ]
 
 

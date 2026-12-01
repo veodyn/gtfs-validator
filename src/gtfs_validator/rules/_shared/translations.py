@@ -1,18 +1,12 @@
-"""What the four `TranslationFieldAndReferenceValidator` codes share.
+"""What the `TranslationFieldAndReferenceValidator` codes share.
 
 This is the first rule that reads a table chosen at *runtime*: each translations row names
 its parent in `table_name`, and the parent's key columns decide what else the row must carry.
-Three things follow, all measured on the jar.
 
 **The whole feed is the dependency.** The validator is injected with the feed container, not
 with individual tables, so *any* table failing to load skips it. Measured: a feed whose
 stops.txt has a short row reports nothing about a translations row naming `feed_info`, a table
 that loaded perfectly.
-
-**One bad row silences the rest.** The first pass reports `missing_required_field` for every
-row lacking `field_name`, `language` or `table_name`, and if any row did, the validator
-returns before looking at references. So a feed can draw the missing-field notices and none of
-the other three codes.
 
 **Key column count decides what is expected.** Not the parent's contents, its *schema*:
 
@@ -43,43 +37,18 @@ RECORD_ID = "record_id"
 RECORD_SUB_ID = "record_sub_id"
 FIELD_VALUE = "field_value"
 
-STANDARD_REQUIRED = (FIELD_NAME, LANGUAGE, TABLE_NAME)
 _CACHE_KEY = "translations.rows"
 
 
 def rows_of(feed) -> list[dict]:
-    """Every translations row, cached, or nothing when the validator cannot run.
-
-    Empty covers all three ways upstream declines: a failed table anywhere in the feed, a
-    translations.txt that does not declare `table_name`, and a translations.txt that failed
-    to load. Callers therefore need no gate of their own beyond `first_pass_failed`.
-    """
     cached = feed.cache.get(_CACHE_KEY)
     if cached is not None:
         return cached
     rows: list[dict] = []
-    if feed.has_column(FILENAME, TABLE_NAME) and not feed.whole_feed_failed():
+    if not feed.whole_feed_failed():
         rows = list(feed.rows(FILENAME))
     feed.cache[_CACHE_KEY] = rows
     return rows
-
-
-def missing_standard_fields(rows: list[dict]) -> list[tuple[int, str]]:
-    """`validateStandardRequiredFields`: (row number, field) for each absent required field.
-
-    Reported in field order per row, which is the order upstream tests them in.
-    """
-    return [
-        (row["_row_number"], field)
-        for row in rows
-        for field in STANDARD_REQUIRED
-        if row.get(field) is None
-    ]
-
-
-def first_pass_failed(rows: list[dict]) -> bool:
-    """Whether the first pass found anything, which stops the other three codes."""
-    return bool(missing_standard_fields(rows))
 
 
 def parent_filename(row: dict) -> str:
@@ -124,19 +93,6 @@ def presence_checks(keys: tuple[str, ...]) -> tuple[tuple[str, bool], ...]:
     """
     wants_id, wants_sub_id = expected_ids(keys)
     return ((RECORD_ID, wants_id), (RECORD_SUB_ID, wants_sub_id))
-
-
-def resolvable_rows(feed, rows: list[dict]) -> list[dict]:
-    """The rows that get as far as a reference lookup: parent present, no field_value."""
-    resolvable = []
-    for row in rows:
-        if row.get(FIELD_VALUE) is not None:
-            continue
-        parent = parent_filename(row)
-        if key_columns(parent) is None or feed.is_missing(parent):
-            continue
-        resolvable.append(row)
-    return resolvable
 
 
 def existing_keys(feed, rows: list[dict]) -> set[tuple[str, str, str]]:

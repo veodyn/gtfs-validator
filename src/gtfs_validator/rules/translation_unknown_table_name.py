@@ -14,7 +14,7 @@ from collections.abc import Iterator
 
 from gtfs_validator.context import Context
 from gtfs_validator.notices import Notice, Severity
-from gtfs_validator.rules._shared import translations
+from gtfs_validator.rules._shared import translation_routes, translations
 from gtfs_validator.rules.registry import file_rule
 
 CODE = "translation_unknown_table_name"
@@ -22,12 +22,8 @@ CODE = "translation_unknown_table_name"
 
 @file_rule(code=CODE, severity=Severity.WARNING)
 def check(feed, ctx: Context) -> Iterator[Notice]:
-    rows = translations.rows_of(feed)
-    if translations.first_pass_failed(rows):
-        return
-    for row in rows:
-        parent = translations.parent_filename(row)
-        if translations.key_columns(parent) is not None and not feed.is_missing(parent):
+    for row in translations.rows_of(feed):
+        if translation_routes.names_a_present_table(feed, row):
             continue
         yield Notice(
             CODE,
