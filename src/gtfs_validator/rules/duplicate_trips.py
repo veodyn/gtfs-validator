@@ -20,9 +20,10 @@ TripRef = tuple[str, int]
 
 @file_rule(code=CODE, severity=Severity.WARNING)
 def check(feed, ctx: Context) -> Iterator[Notice]:
+    trips = feed.rows(TRIPS)
     fingerprints = _fingerprints_by_trip(feed)
     buckets: dict[tuple[object, int], list[TripRef]] = {}
-    for trip in feed.rows(TRIPS):
+    for trip in trips:
         trip_id = trip.get("trip_id")
         known = fingerprints.get(trip_id)
         if known is None:
