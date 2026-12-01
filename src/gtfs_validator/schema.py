@@ -7,7 +7,7 @@ schema refresh cannot leave them stale.
 REQUIRED_FILES is narrower than intuition expects. Upstream marks only
 agency/routes/stop_times/trips as @Required at table level; stops.txt and
 feed_info.txt are @ConditionallyRequired and their notices come from the rule
-layer (MissingStopsFileValidator, MissingFeedInfoValidator). See container.py.
+layer (MissingStopsFileValidator, MissingFeedInfoValidator).
 """
 
 from __future__ import annotations

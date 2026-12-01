@@ -30,6 +30,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from gtfs_validator.conditional_files import check_conditional_files
 from gtfs_validator.container import GEOJSON_FILE, FeedContainer, open_feed
 from gtfs_validator.csvparse import parse_table
 from gtfs_validator.loading import _load_geojson, _load_table, _system_error
@@ -147,8 +148,10 @@ def open_feed_view(
             loads = load_tables(
                 feed, path, schemas, store, notices, system_errors, country_code, threads, wanted
             )
+            view = FeedView(store, loads, frozenset(feed.entry_of))
+            check_conditional_files(view, notices)
             yield LoadedFeed(
-                view=FeedView(store, loads, frozenset(feed.entry_of)),
+                view=view,
                 notices=notices,
                 system_errors=system_errors,
                 tables=frozenset(loads),

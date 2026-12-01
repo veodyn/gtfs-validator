@@ -103,6 +103,36 @@ def test_the_feeds_own_notices_are_available_rather_than_discarded(tmp_path):
     assert "missing_required_field" in codes
 
 
+def reported_files(loaded, code):
+    return [n.context["filename"] for n in loaded.notices.in_order() if n.code == code]
+
+
+def test_the_conditionally_required_files_are_reported_by_the_read_only_loader(tmp_path):
+    path = tmp_path / "nostops.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("agency.txt", "agency_id,agency_name,agency_url,agency_timezone\n1,A,,\n")
+    with open_feed_view(path) as loaded:
+        assert "stops.txt" in reported_files(loaded, "missing_required_file")
+        assert reported_files(loaded, "missing_recommended_file") == ["feed_info.txt"]
+
+
+def test_a_header_only_feed_info_is_reported_by_the_read_only_loader(tmp_path):
+    path = make_feed(tmp_path)
+    with zipfile.ZipFile(path, "a") as zf:
+        zf.writestr("feed_info.txt", "feed_publisher_name,feed_publisher_url,feed_lang\n")
+    with open_feed_view(path) as loaded:
+        assert reported_files(loaded, "missing_recommended_file") == ["feed_info.txt"]
+
+
+def test_a_feed_info_left_out_of_tables_is_not_judged_empty(tmp_path):
+    path = make_feed(tmp_path)
+    with zipfile.ZipFile(path, "a") as zf:
+        zf.writestr("feed_info.txt", "feed_publisher_name,feed_publisher_url,feed_lang\n")
+    with open_feed_view(path, tables=["trips.txt"]) as loaded:
+        assert reported_files(loaded, "missing_recommended_file") == []
+        assert reported_files(loaded, "missing_required_file") == []
+
+
 def test_the_store_is_closed_on_the_way_out(tmp_path):
     """The context manager owns the temporary database, so a caller cannot leak
     one by holding the view past the block."""

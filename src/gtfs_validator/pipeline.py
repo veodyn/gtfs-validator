@@ -10,6 +10,7 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+from gtfs_validator.conditional_files import check_conditional_files
 from gtfs_validator.container import open_feed
 from gtfs_validator.context import Context
 from gtfs_validator.indexing import check_indexes
@@ -86,6 +87,7 @@ def run_validation(
             # tables it was handed. Canonical names, so a feed spelling a table
             # Agency.txt reaches the rules as agency.txt.
             present = frozenset(feed.entry_of)
+            check_conditional_files(FeedView(store, loads, present), notices)
             _run(store, work, notices, ctx, loads, present, system_errors, threads)
             if register is not None:
                 register.register("run_rules")
