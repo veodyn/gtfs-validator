@@ -21,6 +21,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from _jar_version import bundled_in
+
 ORACLE_SOURCE = Path(__file__).resolve().parent / "_oracle" / "PhoneOracle.java"
 OUT = Path(__file__).resolve().parents[1] / "tests/data/phone_oracle.json"
 
@@ -184,7 +186,7 @@ def main() -> None:
             {
                 "_meta": {
                     "source": "com.google.i18n.phonenumbers.PhoneNumberUtil, "
-                    "as bundled in gtfs-validator 8.0.1",
+                    f"as bundled in {bundled_in(args.jar)}",
                     "method": "isPossibleNumber(value, region)",
                     "note": "the raw libphonenumber verdict; upstream's unknown-country "
                     "gate is applied by the caller, not recorded here",

@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "source": "java.util / libphonenumber, as bundled in gtfs-validator 8.0.1",
+    "source": "java.util / libphonenumber, as bundled in gtfs-validator 9.0.0",
     "method": "probed isPossibleNumber per region (national number) and per calling code (+CC..., region ZZ), because it is a length check that parses a leading + before measuring; the per-region prefixes are read from libphonenumber's metadata, which no length probe can reveal"
   },
   "regions": {
@@ -80,7 +80,8 @@
       7,
       8,
       9,
-      10
+      10,
+      12
     ],
     "AW": [
       7
@@ -128,7 +129,8 @@
       6,
       7,
       8,
-      9
+      9,
+      12
     ],
     "BH": [
       8
@@ -137,7 +139,7 @@
       8
     ],
     "BJ": [
-      8
+      10
     ],
     "BL": [
       9
@@ -175,7 +177,8 @@
     ],
     "BW": [
       7,
-      8
+      8,
+      10
     ],
     "BY": [
       5,
@@ -200,11 +203,14 @@
       7,
       8,
       9,
-      10
+      10,
+      12
     ],
     "CD": [
       7,
-      9
+      8,
+      9,
+      10
     ],
     "CF": [
       8
@@ -217,7 +223,7 @@
       12
     ],
     "CI": [
-      8
+      10
     ],
     "CK": [
       5
@@ -242,6 +248,7 @@
       12
     ],
     "CO": [
+      4,
       7,
       8,
       10,
@@ -272,7 +279,8 @@
       7,
       8,
       9,
-      10
+      10,
+      12
     ],
     "CY": [
       8
@@ -422,7 +430,8 @@
       6
     ],
     "GM": [
-      7
+      7,
+      9
     ],
     "GN": [
       8,
@@ -435,7 +444,9 @@
       9
     ],
     "GR": [
-      10
+      10,
+      11,
+      12
     ],
     "GT": [
       8,
@@ -488,7 +499,11 @@
       10,
       11,
       12,
-      13
+      13,
+      14,
+      15,
+      16,
+      17
     ],
     "IE": [
       5,
@@ -646,7 +661,8 @@
     ],
     "KZ": [
       7,
-      10
+      10,
+      14
     ],
     "LA": [
       6,
@@ -748,6 +764,7 @@
       10
     ],
     "MO": [
+      7,
       8
     ],
     "MP": [
@@ -770,7 +787,8 @@
     ],
     "MU": [
       7,
-      8
+      8,
+      10
     ],
     "MV": [
       7,
@@ -783,8 +801,7 @@
     "MX": [
       7,
       8,
-      10,
-      11
+      10
     ],
     "MY": [
       6,
@@ -812,10 +829,8 @@
       6
     ],
     "NG": [
-      5,
       6,
       7,
-      8,
       10,
       11,
       12,
@@ -831,7 +846,8 @@
       7,
       8,
       9,
-      10
+      10,
+      11
     ],
     "NO": [
       5,
@@ -857,7 +873,11 @@
       7,
       8,
       9,
-      10
+      10,
+      11,
+      12,
+      13,
+      14
     ],
     "OM": [
       7,
@@ -867,7 +887,8 @@
     "PA": [
       7,
       8,
-      10
+      10,
+      11
     ],
     "PE": [
       6,
@@ -877,7 +898,8 @@
     ],
     "PF": [
       6,
-      8
+      8,
+      9
     ],
     "PG": [
       7,
@@ -913,7 +935,8 @@
       10
     ],
     "PM": [
-      6
+      6,
+      9
     ],
     "PR": [
       7,
@@ -942,7 +965,9 @@
     ],
     "QA": [
       7,
-      8
+      8,
+      9,
+      11
     ],
     "RE": [
       9
@@ -964,7 +989,8 @@
     ],
     "RU": [
       7,
-      10
+      10,
+      14
     ],
     "RW": [
       8,
@@ -1081,7 +1107,8 @@
     "TH": [
       8,
       9,
-      10
+      10,
+      13
     ],
     "TJ": [
       3,
@@ -1153,9 +1180,16 @@
       10
     ],
     "UY": [
+      4,
+      5,
+      6,
       7,
       8,
-      10
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "UZ": [
       9
@@ -1196,7 +1230,8 @@
       7
     ],
     "WF": [
-      6
+      6,
+      9
     ],
     "WS": [
       5,
@@ -1206,7 +1241,10 @@
     ],
     "XK": [
       8,
-      9
+      9,
+      10,
+      11,
+      12
     ],
     "YE": [
       6,
@@ -1230,12 +1268,8 @@
       9
     ],
     "ZW": [
-      3,
-      4,
-      5,
       6,
       7,
-      8,
       9,
       10
     ]
@@ -1250,7 +1284,7 @@
         5,
         6
       ],
-      "national_number_pattern": "(?:[01589]\\d|[46])\\d{4}",
+      "national_number_pattern": "(?:[01589]\\d|[2-467])\\d{4}",
       "possible_lengths": [
         5,
         6
@@ -1322,7 +1356,7 @@
     "AG": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([457]\\d{6})$",
+      "national_prefix_for_parsing": "([457]\\d{6})$|1",
       "national_prefix_transform_rule": "268$1",
       "strict_lengths": [
         10
@@ -1338,7 +1372,7 @@
     "AI": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2457]\\d{6})$",
+      "national_prefix_for_parsing": "([2457]\\d{6})$|1",
       "national_prefix_transform_rule": "264$1",
       "strict_lengths": [
         7,
@@ -1414,7 +1448,7 @@
         10,
         11
       ],
-      "national_number_pattern": "11\\d{8}|(?:[2368]|9\\d)\\d{9}",
+      "national_number_pattern": "(?:11|[89]\\d\\d)\\d{8}|[2368]\\d{9}",
       "possible_lengths": [
         10,
         11
@@ -1428,7 +1462,7 @@
     "AS": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([267]\\d{6})$",
+      "national_prefix_for_parsing": "([267]\\d{6})$|1",
       "national_prefix_transform_rule": "684$1",
       "strict_lengths": [
         7,
@@ -1479,7 +1513,7 @@
     "AU": {
       "country_code": 61,
       "international_prefix": "001[14-689]|14(?:1[14]|34|4[17]|[56]6|7[47]|88)0011",
-      "national_prefix_for_parsing": "0|(183[12])",
+      "national_prefix_for_parsing": "(183[12])|0",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         5,
@@ -1487,16 +1521,18 @@
         7,
         8,
         9,
-        10
+        10,
+        12
       ],
-      "national_number_pattern": "1(?:[0-79]\\d{7,8}|8[0-24-9]\\d{7})|[2-478]\\d{8}|1\\d{4,7}",
+      "national_number_pattern": "1(?:[0-79]\\d{7}(?:\\d(?:\\d{2})?)?|8[0-24-9]\\d{7})|[2-478]\\d{8}|1\\d{4,7}",
       "possible_lengths": [
         5,
         6,
         7,
         8,
         9,
-        10
+        10,
+        12
       ],
       "local_only_lengths": []
     },
@@ -1579,7 +1615,7 @@
     "BB": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-9]\\d{6})$",
+      "national_prefix_for_parsing": "([2-9]\\d{6})$|1",
       "national_prefix_transform_rule": "246$1",
       "strict_lengths": [
         7,
@@ -1605,7 +1641,7 @@
         9,
         10
       ],
-      "national_number_pattern": "1\\d{9}|2\\d{7,8}|88\\d{4,6}|(?:8[0-79]|9\\d)\\d{4,8}|(?:[346]\\d|[57])\\d{5,8}",
+      "national_number_pattern": "[1-469]\\d{9}|8[0-79]\\d{7,8}|[2-79]\\d{8}|[2-9]\\d{7}|[3-9]\\d{6}|[57-9]\\d{5}",
       "possible_lengths": [
         6,
         7,
@@ -1639,7 +1675,7 @@
       "strict_lengths": [
         8
       ],
-      "national_number_pattern": "[025-7]\\d{7}",
+      "national_number_pattern": "[024-7]\\d{7}",
       "possible_lengths": [
         8
       ],
@@ -1654,14 +1690,16 @@
         6,
         7,
         8,
-        9
+        9,
+        12
       ],
-      "national_number_pattern": "[2-7]\\d{6,7}|[89]\\d{6,8}|2\\d{5}",
+      "national_number_pattern": "00800\\d{7}|[2-7]\\d{6,7}|[89]\\d{6,8}|2\\d{5}",
       "possible_lengths": [
         6,
         7,
         8,
-        9
+        9,
+        12
       ],
       "local_only_lengths": [
         4,
@@ -1702,11 +1740,11 @@
       "national_prefix_for_parsing": "",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        8
+        10
       ],
-      "national_number_pattern": "(?:[2689]\\d|51)\\d{6}",
+      "national_number_pattern": "01\\d{8}",
       "possible_lengths": [
-        8
+        10
       ],
       "local_only_lengths": []
     },
@@ -1718,7 +1756,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "(?:590|69\\d|976)\\d{6}",
+      "national_number_pattern": "7090\\d{5}|(?:[56]9|[89]\\d)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -1727,7 +1765,7 @@
     "BM": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-8]\\d{6})$",
+      "national_prefix_for_parsing": "([2-9]\\d{6})$|1",
       "national_prefix_transform_rule": "441$1",
       "strict_lengths": [
         7,
@@ -1764,7 +1802,7 @@
         8,
         9
       ],
-      "national_number_pattern": "(?:[2-467]\\d\\d|8001)\\d{5}",
+      "national_number_pattern": "(?:[2-7]\\d\\d|8001)\\d{5}",
       "possible_lengths": [
         8,
         9
@@ -1799,7 +1837,7 @@
         10,
         11
       ],
-      "national_number_pattern": "(?:[1-46-9]\\d\\d|5(?:[0-46-9]\\d|5[0-24679]))\\d{8}|[1-9]\\d{9}|[3589]\\d{8}|[34]\\d{7}",
+      "national_number_pattern": "[1-467]\\d{9,10}|55[0-46-9]\\d{8}|[34]\\d{7}|55\\d{7,8}|(?:5[0-46-9]|[89]\\d)\\d{7,9}",
       "possible_lengths": [
         8,
         9,
@@ -1811,7 +1849,7 @@
     "BS": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([3-8]\\d{6})$",
+      "national_prefix_for_parsing": "([3-8]\\d{6})$|1",
       "national_prefix_transform_rule": "242$1",
       "strict_lengths": [
         10
@@ -1833,7 +1871,7 @@
         7,
         8
       ],
-      "national_number_pattern": "[17]\\d{7}|[2-8]\\d{6}",
+      "national_number_pattern": "[178]\\d{7}|[2-8]\\d{6}",
       "possible_lengths": [
         7,
         8
@@ -1849,12 +1887,14 @@
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         7,
-        8
+        8,
+        10
       ],
-      "national_number_pattern": "90\\d{5}|(?:[2-6]|7\\d)\\d{6}",
+      "national_number_pattern": "90\\d{5}|(?:0800|[2-6]|(?:7|800)\\d)\\d{6}",
       "possible_lengths": [
         7,
-        8
+        8,
+        10
       ],
       "local_only_lengths": []
     },
@@ -1908,18 +1948,17 @@
       "strict_lengths": [
         10
       ],
-      "national_number_pattern": "(?:[2-8]\\d|90)\\d{8}",
+      "national_number_pattern": "[2-9]\\d{9}|3\\d{6}",
       "possible_lengths": [
+        7,
         10
       ],
-      "local_only_lengths": [
-        7
-      ]
+      "local_only_lengths": []
     },
     "CC": {
       "country_code": 61,
       "international_prefix": "001[14-689]|14(?:1[14]|34|4[17]|[56]6|7[47]|88)0011",
-      "national_prefix_for_parsing": "0|([59]\\d{7})$",
+      "national_prefix_for_parsing": "([59]\\d{7})$|0",
       "national_prefix_transform_rule": "8$1",
       "strict_lengths": [
         5,
@@ -1927,15 +1966,17 @@
         7,
         8,
         9,
-        10
+        10,
+        12
       ],
-      "national_number_pattern": "1(?:[0-79]\\d|8[0-24-9])\\d{7}|[148]\\d{8}|1\\d{5,7}",
+      "national_number_pattern": "1(?:[0-79]\\d{8}(?:\\d{2})?|8[0-24-9]\\d{7})|[148]\\d{8}|1\\d{5,7}",
       "possible_lengths": [
         6,
         7,
         8,
         9,
-        10
+        10,
+        12
       ],
       "local_only_lengths": []
     },
@@ -1946,12 +1987,16 @@
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         7,
-        9
+        8,
+        9,
+        10
       ],
-      "national_number_pattern": "[189]\\d{8}|[1-68]\\d{6}",
+      "national_number_pattern": "(?:(?:[189]|5\\d)\\d|2)\\d{7}|[1-68]\\d{6}",
       "possible_lengths": [
         7,
-        9
+        8,
+        9,
+        10
       ],
       "local_only_lengths": []
     },
@@ -1963,7 +2008,7 @@
       "strict_lengths": [
         8
       ],
-      "national_number_pattern": "(?:[27]\\d{3}|8776)\\d{4}",
+      "national_number_pattern": "8776\\d{4}|(?:[27]\\d|61)\\d{6}",
       "possible_lengths": [
         8
       ],
@@ -2005,11 +2050,11 @@
       "national_prefix_for_parsing": "",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        8
+        10
       ],
-      "national_number_pattern": "[02-9]\\d{7}",
+      "national_number_pattern": "[02]\\d{9}",
       "possible_lengths": [
-        8
+        10
       ],
       "local_only_lengths": []
     },
@@ -2054,7 +2099,7 @@
         8,
         9
       ],
-      "national_number_pattern": "(?:[26]\\d\\d|88)\\d{6}",
+      "national_number_pattern": "[26]\\d{8}|88\\d{6,7}",
       "possible_lengths": [
         8,
         9
@@ -2064,7 +2109,7 @@
     "CN": {
       "country_code": 86,
       "international_prefix": "00|1(?:[12]\\d|79)\\d\\d00",
-      "national_prefix_for_parsing": "0|(1(?:[12]\\d|79)\\d\\d)",
+      "national_prefix_for_parsing": "(1(?:[12]\\d|79)\\d\\d)|0",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         7,
@@ -2074,7 +2119,7 @@
         11,
         12
       ],
-      "national_number_pattern": "1[127]\\d{8,9}|2\\d{9}(?:\\d{2})?|[12]\\d{6,7}|86\\d{6}|(?:1[03-689]\\d|6)\\d{7,9}|(?:[3-579]\\d|8[0-57-9])\\d{6,9}",
+      "national_number_pattern": "(?:(?:1[03-689]|2\\d)\\d\\d|6)\\d{8}|1\\d{10}|[126]\\d{6}(?:\\d(?:\\d{2})?)?|86\\d{5,6}|(?:[3-579]\\d|8[0-57-9])\\d{5,9}",
       "possible_lengths": [
         7,
         8,
@@ -2098,13 +2143,14 @@
         10,
         11
       ],
-      "national_number_pattern": "(?:1\\d|[36])\\d{9}|[124-8]\\d{7}",
+      "national_number_pattern": "(?:46|60\\d\\d)\\d{6}|(?:1\\d|[39])\\d{9}",
       "possible_lengths": [
         8,
         10,
         11
       ],
       "local_only_lengths": [
+        4,
         7
       ]
     },
@@ -2135,7 +2181,7 @@
         8,
         10
       ],
-      "national_number_pattern": "[27]\\d{6,7}|[34]\\d{5,7}|(?:5|8\\d\\d)\\d{7}",
+      "national_number_pattern": "(?:[2-7]|8\\d\\d)\\d{7}|[2-47]\\d{6}|[34]\\d{5}",
       "possible_lengths": [
         6,
         7,
@@ -2180,7 +2226,7 @@
     "CX": {
       "country_code": 61,
       "international_prefix": "001[14-689]|14(?:1[14]|34|4[17]|[56]6|7[47]|88)0011",
-      "national_prefix_for_parsing": "0|([59]\\d{7})$",
+      "national_prefix_for_parsing": "([59]\\d{7})$|0",
       "national_prefix_transform_rule": "8$1",
       "strict_lengths": [
         5,
@@ -2188,15 +2234,17 @@
         7,
         8,
         9,
-        10
+        10,
+        12
       ],
-      "national_number_pattern": "1(?:[0-79]\\d|8[0-24-9])\\d{7}|[148]\\d{8}|1\\d{5,7}",
+      "national_number_pattern": "1(?:[0-79]\\d{8}(?:\\d{2})?|8[0-24-9]\\d{7})|[148]\\d{8}|1\\d{5,7}",
       "possible_lengths": [
         6,
         7,
         8,
         9,
-        10
+        10,
+        12
       ],
       "local_only_lengths": []
     },
@@ -2253,7 +2301,7 @@
         14,
         15
       ],
-      "national_number_pattern": "[2579]\\d{5,14}|49(?:[05]\\d{10}|[46][1-8]\\d{4,9})|49(?:[0-25]\\d|3[1-689]|7[1-7])\\d{4,8}|49(?:[0-2579]\\d|[34][1-9]|6[0-8])\\d{3}|49\\d{3,4}|(?:1|[368]\\d|4[0-8])\\d{3,13}",
+      "national_number_pattern": "[2579]\\d{5,14}|49(?:[34]0|69|8\\d)\\d\\d?|49(?:37|49|60|7[089]|9\\d)\\d{1,3}|49(?:2[024-9]|3[2-689]|7[1-7])\\d{1,8}|(?:1|[368]\\d|4[0-8])\\d{3,13}|49(?:[015]\\d|2[13]|31|[46][1-8])\\d{1,9}",
       "possible_lengths": [
         4,
         5,
@@ -2304,7 +2352,7 @@
     "DM": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-7]\\d{6})$",
+      "national_prefix_for_parsing": "([2-7]\\d{6})$|1",
       "national_prefix_transform_rule": "767$1",
       "strict_lengths": [
         7,
@@ -2449,7 +2497,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "[5-9]\\d{8}",
+      "national_number_pattern": "400\\d{6}|(?:51|[6-9]\\d)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -2463,7 +2511,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "(?:11|[2-59]\\d)\\d{7}",
+      "national_number_pattern": "(?:11|[2-57-9]\\d)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -2551,7 +2599,7 @@
       "strict_lengths": [
         6
       ],
-      "national_number_pattern": "(?:[2-8]\\d|90)\\d{4}",
+      "national_number_pattern": "[2-9]\\d{5}",
       "possible_lengths": [
         6
       ],
@@ -2574,7 +2622,7 @@
     "GA": {
       "country_code": 241,
       "international_prefix": "00",
-      "national_prefix_for_parsing": "0(11\\d{6}|6[256]\\d{6}|7[47]\\d{6})",
+      "national_prefix_for_parsing": "0(11\\d{6}|60\\d{6}|61\\d{6}|6[256]\\d{6}|7[467]\\d{6})",
       "national_prefix_transform_rule": "$1",
       "strict_lengths": [
         7,
@@ -2590,7 +2638,7 @@
     "GB": {
       "country_code": 44,
       "international_prefix": "00",
-      "national_prefix_for_parsing": "0",
+      "national_prefix_for_parsing": "0|180020",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         7,
@@ -2613,7 +2661,7 @@
     "GD": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-9]\\d{6})$",
+      "national_prefix_for_parsing": "([2-9]\\d{6})$|1",
       "national_prefix_transform_rule": "473$1",
       "strict_lengths": [
         7,
@@ -2652,7 +2700,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "(?:[56]94|976)\\d{6}",
+      "national_number_pattern": "(?:694\\d|7093)\\d{5}|(?:59|[89]\\d)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -2661,7 +2709,7 @@
     "GG": {
       "country_code": 44,
       "international_prefix": "00",
-      "national_prefix_for_parsing": "0|([25-9]\\d{5})$",
+      "national_prefix_for_parsing": "([25-9]\\d{5})$|0|180020",
       "national_prefix_transform_rule": "1481$1",
       "strict_lengths": [
         6,
@@ -2688,7 +2736,7 @@
         8,
         9
       ],
-      "national_number_pattern": "(?:[235]\\d{3}|800)\\d{5}",
+      "national_number_pattern": "[235]\\d{8}|800\\d{5,6}",
       "possible_lengths": [
         8,
         9
@@ -2705,7 +2753,7 @@
       "strict_lengths": [
         8
       ],
-      "national_number_pattern": "[256]\\d{7}",
+      "national_number_pattern": "(?:[25]\\d|60)\\d{6}",
       "possible_lengths": [
         8
       ],
@@ -2719,7 +2767,7 @@
       "strict_lengths": [
         6
       ],
-      "national_number_pattern": "(?:19|[2-689]\\d)\\d{4}",
+      "national_number_pattern": "(?:19|[2-689]\\d|70)\\d{4}",
       "possible_lengths": [
         6
       ],
@@ -2731,11 +2779,13 @@
       "national_prefix_for_parsing": "",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        7
+        7,
+        9
       ],
-      "national_number_pattern": "[2-9]\\d{6}",
+      "national_number_pattern": "[48]\\d{8}|[2-9]\\d{6}",
       "possible_lengths": [
-        7
+        7,
+        9
       ],
       "local_only_lengths": []
     },
@@ -2763,7 +2813,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "(?:590|69\\d|976)\\d{6}",
+      "national_number_pattern": "7090\\d{5}|(?:[56]9|[89]\\d)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -2789,11 +2839,15 @@
       "national_prefix_for_parsing": "",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        10
+        10,
+        11,
+        12
       ],
-      "national_number_pattern": "5005000\\d{3}|(?:[2689]\\d|70)\\d{8}",
+      "national_number_pattern": "5005000\\d{3}|8\\d{9,11}|(?:[269]\\d|70)\\d{8}",
       "possible_lengths": [
-        10
+        10,
+        11,
+        12
       ],
       "local_only_lengths": []
     },
@@ -2806,7 +2860,7 @@
         8,
         11
       ],
-      "national_number_pattern": "(?:1\\d{3}|[2-7])\\d{7}",
+      "national_number_pattern": "80\\d{6}|(?:1\\d{3}|[2-7])\\d{7}",
       "possible_lengths": [
         8,
         11
@@ -2816,9 +2870,10 @@
     "GU": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([3-9]\\d{6})$",
+      "national_prefix_for_parsing": "([2-9]\\d{6})$|1",
       "national_prefix_transform_rule": "671$1",
       "strict_lengths": [
+        7,
         10
       ],
       "national_number_pattern": "(?:[58]\\d\\d|671|900)\\d{7}",
@@ -2853,7 +2908,7 @@
       "strict_lengths": [
         7
       ],
-      "national_number_pattern": "(?:862\\d|9008)\\d{3}|(?:[2-46]\\d|77)\\d{5}",
+      "national_number_pattern": "(?:[2-8]\\d{3}|9008)\\d{3}",
       "possible_lengths": [
         7
       ],
@@ -2872,7 +2927,7 @@
         9,
         11
       ],
-      "national_number_pattern": "8[0-46-9]\\d{6,7}|9\\d{4}(?:\\d(?:\\d(?:\\d{4})?)?)?|(?:[235-79]\\d|46)\\d{6}",
+      "national_number_pattern": "8[0-46-9]\\d{6,7}|9\\d{4,7}|(?:[2-7]|9\\d{3})\\d{7}",
       "possible_lengths": [
         5,
         6,
@@ -2905,19 +2960,19 @@
       "national_prefix_for_parsing": "0",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        6,
         7,
         8,
         9
       ],
-      "national_number_pattern": "(?:[24-69]\\d|3[0-79])\\d{7}|80\\d{5,7}|[1-79]\\d{7}|6\\d{5,6}",
+      "national_number_pattern": "[2-69]\\d{8}|80\\d{5,7}|[1-79]\\d{7}|6\\d{6}",
       "possible_lengths": [
-        6,
         7,
         8,
         9
       ],
-      "local_only_lengths": []
+      "local_only_lengths": [
+        6
+      ]
     },
     "HT": {
       "country_code": 509,
@@ -2927,7 +2982,7 @@
       "strict_lengths": [
         8
       ],
-      "national_number_pattern": "[2-489]\\d{7}",
+      "national_number_pattern": "[2-589]\\d{7}",
       "possible_lengths": [
         8
       ],
@@ -2964,9 +3019,13 @@
         10,
         11,
         12,
-        13
+        13,
+        14,
+        15,
+        16,
+        17
       ],
-      "national_number_pattern": "(?:(?:00[1-9]|8\\d)\\d{4}|[1-36])\\d{6}|00\\d{10}|[1-9]\\d{8,10}|[2-9]\\d{7}",
+      "national_number_pattern": "00[1-9]\\d{9,14}|(?:[1-36]|8\\d{5})\\d{6}|00\\d{9}|[1-9]\\d{8,10}|[2-9]\\d{7}",
       "possible_lengths": [
         7,
         8,
@@ -2974,7 +3033,11 @@
         10,
         11,
         12,
-        13
+        13,
+        14,
+        15,
+        16,
+        17
       ],
       "local_only_lengths": [
         5,
@@ -3006,7 +3069,7 @@
     },
     "IL": {
       "country_code": 972,
-      "international_prefix": "0(?:0|1[2-9])",
+      "international_prefix": "0(?:0|1(?:05|[2-9]))",
       "national_prefix_for_parsing": "0",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
@@ -3031,9 +3094,10 @@
     "IM": {
       "country_code": 44,
       "international_prefix": "00",
-      "national_prefix_for_parsing": "0|([5-8]\\d{5})$",
+      "national_prefix_for_parsing": "([25-8]\\d{5})$|0|180020",
       "national_prefix_transform_rule": "1624$1",
       "strict_lengths": [
+        6,
         7,
         9,
         10
@@ -3162,7 +3226,7 @@
         11,
         12
       ],
-      "national_number_pattern": "0\\d{5,10}|3[0-8]\\d{7,10}|55\\d{8}|8\\d{5}(?:\\d{2,4})?|(?:1\\d|39)\\d{7,8}",
+      "national_number_pattern": "0\\d{5,11}|1\\d{8,10}|3(?:[0-8]\\d{7,10}|9\\d{7,8})|(?:43|55|70)\\d{8}|8\\d{5}(?:\\d{2,4})?",
       "possible_lengths": [
         6,
         7,
@@ -3177,7 +3241,7 @@
     "JE": {
       "country_code": 44,
       "international_prefix": "00",
-      "national_prefix_for_parsing": "0|([0-24-8]\\d{5})$",
+      "national_prefix_for_parsing": "([0-24-8]\\d{5})$|0|180020",
       "national_prefix_transform_rule": "1534$1",
       "strict_lengths": [
         6,
@@ -3218,7 +3282,7 @@
         8,
         9
       ],
-      "national_number_pattern": "(?:(?:[2689]|7\\d)\\d|32|53)\\d{6}",
+      "national_number_pattern": "(?:(?:[2689]|7\\d)\\d|32|427|53)\\d{6}",
       "possible_lengths": [
         8,
         9
@@ -3228,8 +3292,8 @@
     "JP": {
       "country_code": 81,
       "international_prefix": "010",
-      "national_prefix_for_parsing": "0",
-      "national_prefix_transform_rule": "",
+      "national_prefix_for_parsing": "(000[2569]\\d{4,6})$|(?:(?:003768)0?)|0",
+      "national_prefix_transform_rule": "$1",
       "strict_lengths": [
         8,
         9,
@@ -3242,7 +3306,7 @@
         16,
         17
       ],
-      "national_number_pattern": "00[1-9]\\d{6,14}|[257-9]\\d{9}|(?:00|[1-9]\\d\\d)\\d{6}",
+      "national_number_pattern": "00[1-9]\\d{6,14}|[25-9]\\d{9}|(?:00|[1-9]\\d\\d)\\d{6}",
       "possible_lengths": [
         8,
         9,
@@ -3286,7 +3350,7 @@
         9,
         10
       ],
-      "national_number_pattern": "8\\d{9}|(?:[235-8]\\d|99)\\d{7}",
+      "national_number_pattern": "8\\d{9}|[235-9]\\d{8}",
       "possible_lengths": [
         9,
         10
@@ -3352,7 +3416,7 @@
     "KN": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-7]\\d{6})$",
+      "national_prefix_for_parsing": "([2-7]\\d{6})$|1",
       "national_prefix_transform_rule": "869$1",
       "strict_lengths": [
         7,
@@ -3428,7 +3492,7 @@
         7,
         8
       ],
-      "national_number_pattern": "(?:18|[2569]\\d\\d)\\d{5}",
+      "national_number_pattern": "18\\d{5}|(?:[2569]\\d|41)\\d{6}",
       "possible_lengths": [
         7,
         8
@@ -3438,7 +3502,7 @@
     "KY": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-9]\\d{6})$",
+      "national_prefix_for_parsing": "([2-9]\\d{6})$|1",
       "national_prefix_transform_rule": "345$1",
       "strict_lengths": [
         7,
@@ -3458,11 +3522,13 @@
       "national_prefix_for_parsing": "8",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        10
+        10,
+        14
       ],
-      "national_number_pattern": "33622\\d{5}|(?:7\\d|80)\\d{8}",
+      "national_number_pattern": "8\\d{13}|[78]\\d{9}",
       "possible_lengths": [
-        10
+        10,
+        14
       ],
       "local_only_lengths": [
         5,
@@ -3480,7 +3546,7 @@
         9,
         10
       ],
-      "national_number_pattern": "[23]\\d{9}|3\\d{8}|(?:[235-8]\\d|41)\\d{6}",
+      "national_number_pattern": "(?:2\\d|3)\\d{8}|(?:[235-8]\\d|41)\\d{6}",
       "possible_lengths": [
         8,
         9,
@@ -3499,7 +3565,7 @@
         7,
         8
       ],
-      "national_number_pattern": "[7-9]\\d{7}|[13-9]\\d{6}",
+      "national_number_pattern": "[27-9]\\d{7}|[13-9]\\d{6}",
       "possible_lengths": [
         7,
         8
@@ -3509,7 +3575,7 @@
     "LC": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-8]\\d{6})$",
+      "national_prefix_for_parsing": "([2-8]\\d{6})$|1",
       "national_prefix_transform_rule": "758$1",
       "strict_lengths": [
         7,
@@ -3526,13 +3592,13 @@
     "LI": {
       "country_code": 423,
       "international_prefix": "00",
-      "national_prefix_for_parsing": "0|(1001)",
+      "national_prefix_for_parsing": "(1001)|0",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         7,
         9
       ],
-      "national_number_pattern": "90\\d{5}|(?:[2378]|6\\d\\d)\\d{6}",
+      "national_number_pattern": "[68]\\d{8}|(?:[2378]\\d|90)\\d{5}",
       "possible_lengths": [
         7,
         9
@@ -3565,7 +3631,7 @@
         8,
         9
       ],
-      "national_number_pattern": "(?:2|33|5\\d|77|88)\\d{7}|[4-6]\\d{6}",
+      "national_number_pattern": "(?:[2457]\\d|33|88)\\d{7}|(?:2\\d|[4-6])\\d{6}",
       "possible_lengths": [
         7,
         8,
@@ -3637,7 +3703,7 @@
       "strict_lengths": [
         8
       ],
-      "national_number_pattern": "(?:[268]\\d|90)\\d{6}",
+      "national_number_pattern": "(?:[268]\\d|78|90)\\d{6}",
       "possible_lengths": [
         8
       ],
@@ -3682,7 +3748,7 @@
         8,
         9
       ],
-      "national_number_pattern": "870\\d{5}|(?:[349]|6\\d)\\d{7}",
+      "national_number_pattern": "(?:[3489]|[67]\\d)\\d{7}",
       "possible_lengths": [
         8,
         9
@@ -3729,7 +3795,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "(?:590|69\\d|976)\\d{6}",
+      "national_number_pattern": "7090\\d{5}|(?:[56]9|[89]\\d)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -3738,7 +3804,7 @@
     "MG": {
       "country_code": 261,
       "international_prefix": "00",
-      "national_prefix_for_parsing": "0|([24-9]\\d{6})$",
+      "national_prefix_for_parsing": "([24-9]\\d{6})$|0",
       "national_prefix_transform_rule": "20$1",
       "strict_lengths": [
         7,
@@ -3831,7 +3897,7 @@
         9,
         10
       ],
-      "national_number_pattern": "[12]\\d{7,9}|[57-9]\\d{7}",
+      "national_number_pattern": "[12]\\d{7,9}|[5-9]\\d{7}",
       "possible_lengths": [
         8,
         9,
@@ -3849,10 +3915,12 @@
       "national_prefix_for_parsing": "",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
+        7,
         8
       ],
-      "national_number_pattern": "(?:28|[68]\\d)\\d{6}",
+      "national_number_pattern": "0800\\d{3}|(?:28|[68]\\d)\\d{6}",
       "possible_lengths": [
+        7,
         8
       ],
       "local_only_lengths": []
@@ -3860,7 +3928,7 @@
     "MP": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-9]\\d{6})$",
+      "national_prefix_for_parsing": "([2-9]\\d{6})$|1",
       "national_prefix_transform_rule": "670$1",
       "strict_lengths": [
         7,
@@ -3882,7 +3950,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "69\\d{7}|(?:59|97)6\\d{6}",
+      "national_number_pattern": "7091\\d{5}|(?:[56]9|[89]\\d)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -3906,7 +3974,7 @@
     "MS": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([34]\\d{6})$",
+      "national_prefix_for_parsing": "([34]\\d{6})$|1",
       "national_prefix_transform_rule": "664$1",
       "strict_lengths": [
         10
@@ -3940,12 +4008,14 @@
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         7,
-        8
+        8,
+        10
       ],
-      "national_number_pattern": "(?:[2-468]|5\\d)\\d{6}",
+      "national_number_pattern": "(?:[57]|8\\d\\d)\\d{7}|[2-468]\\d{6}",
       "possible_lengths": [
         7,
-        8
+        8,
+        10
       ],
       "local_only_lengths": []
     },
@@ -3974,7 +4044,7 @@
         7,
         9
       ],
-      "national_number_pattern": "1\\d{6}(?:\\d{2})?|(?:[23]1|77|88|99)\\d{7}",
+      "national_number_pattern": "(?:[1289]\\d|31|77)\\d{7}|1\\d{6}",
       "possible_lengths": [
         7,
         9
@@ -3984,16 +4054,14 @@
     "MX": {
       "country_code": 52,
       "international_prefix": "0[09]",
-      "national_prefix_for_parsing": "0(?:[12]|4[45])|1",
+      "national_prefix_for_parsing": "",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        10,
-        11
+        10
       ],
-      "national_number_pattern": "(?:1(?:[01467]\\d|[2359][1-9]|8[1-79])|[2-9]\\d)\\d{8}",
+      "national_number_pattern": "[2-9]\\d{9}",
       "possible_lengths": [
-        10,
-        11
+        10
       ],
       "local_only_lengths": [
         7,
@@ -4061,7 +4129,7 @@
       "strict_lengths": [
         6
       ],
-      "national_number_pattern": "[2-57-9]\\d{5}",
+      "national_number_pattern": "(?:050|[2-57-9]\\d\\d)\\d{3}",
       "possible_lengths": [
         6
       ],
@@ -4104,18 +4172,14 @@
       "national_prefix_for_parsing": "0",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        7,
-        8,
         10,
         11,
         12,
         13,
         14
       ],
-      "national_number_pattern": "(?:[124-7]|9\\d{3})\\d{6}|[1-9]\\d{7}|[78]\\d{9,13}",
+      "national_number_pattern": "(?:20|9\\d)\\d{8}|[78]\\d{9,13}",
       "possible_lengths": [
-        7,
-        8,
         10,
         11,
         12,
@@ -4123,8 +4187,8 @@
         14
       ],
       "local_only_lengths": [
-        5,
-        6
+        6,
+        7
       ]
     },
     "NI": {
@@ -4152,16 +4216,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "national_number_pattern": "(?:[124-7]\\d\\d|3(?:[02-9]\\d|1[0-8]))\\d{6}|[89]\\d{6,9}|1\\d{4,5}",
+      "national_number_pattern": "(?:[124-7]\\d\\d|3(?:[02-9]\\d|1[0-8]))\\d{6}|8\\d{6,9}|9\\d{6,10}|1\\d{4,5}",
       "possible_lengths": [
         5,
         6,
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
       "local_only_lengths": []
     },
@@ -4210,7 +4276,7 @@
       "strict_lengths": [
         7
       ],
-      "national_number_pattern": "(?:444|(?:55|8\\d)\\d|666)\\d{4}",
+      "national_number_pattern": "(?:222|444|(?:55|8\\d)\\d|666|777|999)\\d{4}",
       "possible_lengths": [
         7
       ],
@@ -4225,7 +4291,7 @@
         4,
         7
       ],
-      "national_number_pattern": "(?:[47]|888\\d)\\d{3}",
+      "national_number_pattern": "(?:[4-7]|888\\d)\\d{3}",
       "possible_lengths": [
         4,
         7
@@ -4243,16 +4309,24 @@
         7,
         8,
         9,
-        10
+        10,
+        11,
+        12,
+        13,
+        14
       ],
-      "national_number_pattern": "[29]\\d{7,9}|50\\d{5}(?:\\d{2,3})?|6[0-35-9]\\d{6}|7\\d{7,8}|8\\d{4,9}|(?:11\\d|[34])\\d{7}",
+      "national_number_pattern": "11\\d{8,12}|[29]\\d{7,9}|(?:[34]\\d|6[0-35-9])\\d{6}|50\\d{5}(?:\\d{2,3})?|7\\d{7,8}|8\\d{4,9}",
       "possible_lengths": [
         5,
         6,
         7,
         8,
         9,
-        10
+        10,
+        11,
+        12,
+        13,
+        14
       ],
       "local_only_lengths": []
     },
@@ -4266,7 +4340,7 @@
         8,
         9
       ],
-      "national_number_pattern": "(?:1505|[279]\\d{3}|500)\\d{4}|8007\\d{4,5}",
+      "national_number_pattern": "(?:1505|[279]\\d{3}|500)\\d{4}|800\\d{5,6}",
       "possible_lengths": [
         7,
         8,
@@ -4282,19 +4356,21 @@
       "strict_lengths": [
         7,
         8,
-        10
+        10,
+        11
       ],
-      "national_number_pattern": "8\\d{9}|[68]\\d{7}|[1-57-9]\\d{6}",
+      "national_number_pattern": "(?:00800|8\\d{3})\\d{6}|[68]\\d{7}|[1-57-9]\\d{6}",
       "possible_lengths": [
         7,
         8,
-        10
+        10,
+        11
       ],
       "local_only_lengths": []
     },
     "PE": {
       "country_code": 51,
-      "international_prefix": "19(?:1[124]|77|90)00",
+      "international_prefix": "00|19(?:1[124]|77|90)00",
       "national_prefix_for_parsing": "0",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
@@ -4318,12 +4394,14 @@
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         6,
-        8
+        8,
+        9
       ],
-      "national_number_pattern": "[48]\\d{7}|4\\d{5}",
+      "national_number_pattern": "4\\d{5}(?:\\d{2})?|8\\d{7,8}",
       "possible_lengths": [
         6,
-        8
+        8,
+        9
       ],
       "local_only_lengths": []
     },
@@ -4357,7 +4435,7 @@
         12,
         13
       ],
-      "national_number_pattern": "1800\\d{7,9}|(?:2|[89]\\d{4})\\d{5}|[2-8]\\d{8}|[28]\\d{7}",
+      "national_number_pattern": "(?:[2-7]|9\\d)\\d{8}|2\\d{5}|(?:1800|8)\\d{7,9}",
       "possible_lengths": [
         6,
         8,
@@ -4411,7 +4489,7 @@
         9,
         10
       ],
-      "national_number_pattern": "6\\d{5}(?:\\d{2})?|8\\d{9}|[1-9]\\d{6}(?:\\d{2})?",
+      "national_number_pattern": "(?:6|8\\d\\d)\\d{7}|[1-9]\\d{6}(?:\\d{2})?|[26]\\d{5}",
       "possible_lengths": [
         6,
         7,
@@ -4427,11 +4505,13 @@
       "national_prefix_for_parsing": "0",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        6
+        6,
+        9
       ],
-      "national_number_pattern": "[45]\\d{5}",
+      "national_number_pattern": "[78]\\d{8}|[2-9]\\d{5}",
       "possible_lengths": [
-        6
+        6,
+        9
       ],
       "local_only_lengths": []
     },
@@ -4479,7 +4559,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "(?:[26-9]\\d|30)\\d{7}",
+      "national_number_pattern": "1693\\d{5}|(?:[26-9]\\d|30)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -4512,7 +4592,7 @@
         10,
         11
       ],
-      "national_number_pattern": "59\\d{4,6}|9\\d{5,10}|(?:[2-46-8]\\d|5[0-8])\\d{4,7}",
+      "national_number_pattern": "[36-8]\\d{5,8}|4\\d{6,8}|59\\d{6}|9\\d{5,10}|(?:2\\d|5[0-8])\\d{6,7}",
       "possible_lengths": [
         6,
         7,
@@ -4532,12 +4612,16 @@
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         7,
-        8
+        8,
+        9,
+        11
       ],
-      "national_number_pattern": "[2-7]\\d{7}|(?:2\\d\\d|800)\\d{4}",
+      "national_number_pattern": "800\\d{4}|(?:2|800)\\d{6}|(?:0080|[3-7])\\d{7}",
       "possible_lengths": [
         7,
-        8
+        8,
+        9,
+        11
       ],
       "local_only_lengths": []
     },
@@ -4549,7 +4633,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "9769\\d{5}|(?:26|[68]\\d)\\d{7}",
+      "national_number_pattern": "709\\d{6}|(?:26|[689]\\d)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -4564,7 +4648,7 @@
         6,
         9
       ],
-      "national_number_pattern": "(?:[237]\\d|[89]0)\\d{7}|[23]\\d{5}",
+      "national_number_pattern": "(?:[2378]\\d|90)\\d{7}|[23]\\d{5}",
       "possible_lengths": [
         6,
         9
@@ -4606,11 +4690,13 @@
       "national_prefix_for_parsing": "8",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        10
+        10,
+        14
       ],
-      "national_number_pattern": "[347-9]\\d{9}",
+      "national_number_pattern": "8\\d{13}|[347-9]\\d{9}",
       "possible_lengths": [
-        10
+        10,
+        14
       ],
       "local_only_lengths": [
         7
@@ -4641,7 +4727,7 @@
         9,
         10
       ],
-      "national_number_pattern": "92\\d{7}|(?:[15]|8\\d)\\d{8}",
+      "national_number_pattern": "(?:[15]\\d|800|92)\\d{7}",
       "possible_lengths": [
         9,
         10
@@ -4659,7 +4745,7 @@
         5,
         7
       ],
-      "national_number_pattern": "(?:[1-6]|[7-9]\\d\\d)\\d{4}",
+      "national_number_pattern": "[6-9]\\d{6}|[1-6]\\d{4}",
       "possible_lengths": [
         5,
         7
@@ -4674,7 +4760,7 @@
       "strict_lengths": [
         7
       ],
-      "national_number_pattern": "8000\\d{3}|(?:[249]\\d|64)\\d{5}",
+      "national_number_pattern": "(?:[2489]\\d|64)\\d{5}",
       "possible_lengths": [
         7
       ],
@@ -4745,7 +4831,7 @@
         4,
         5
       ],
-      "national_number_pattern": "(?:[256]\\d|8)\\d{3}",
+      "national_number_pattern": "(?:[2569]\\d|8)\\d{3}",
       "possible_lengths": [
         4,
         5
@@ -4781,7 +4867,7 @@
         5,
         8
       ],
-      "national_number_pattern": "0\\d{4}|(?:[4589]\\d|79)\\d{6}",
+      "national_number_pattern": "0\\d{4}|(?:[489]\\d|79)\\d{6}",
       "possible_lengths": [
         5,
         8
@@ -4814,7 +4900,7 @@
       "strict_lengths": [
         8
       ],
-      "national_number_pattern": "(?:[2378]\\d|66|99)\\d{6}",
+      "national_number_pattern": "(?:[237-9]\\d|66)\\d{6}",
       "possible_lengths": [
         8
       ],
@@ -4848,7 +4934,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "(?:[378]\\d{4}|93330)\\d{4}",
+      "national_number_pattern": "(?:[378]\\d|93)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -4883,7 +4969,7 @@
         6,
         7
       ],
-      "national_number_pattern": "(?:[2-5]|68|[78]\\d)\\d{5}",
+      "national_number_pattern": "(?:[2-5]|[6-9]\\d)\\d{5}",
       "possible_lengths": [
         6,
         7
@@ -4928,7 +5014,7 @@
         8,
         11
       ],
-      "national_number_pattern": "[267]\\d{7}|[89]00\\d{4}(?:\\d{4})?",
+      "national_number_pattern": "[25-7]\\d{7}|(?:80\\d|900)\\d{4}(?:\\d{4})?",
       "possible_lengths": [
         7,
         8,
@@ -4939,7 +5025,7 @@
     "SX": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|(5\\d{6})$",
+      "national_prefix_for_parsing": "(5\\d{6})$|1",
       "national_prefix_transform_rule": "721$1",
       "strict_lengths": [
         10
@@ -4961,7 +5047,7 @@
         8,
         9
       ],
-      "national_number_pattern": "[1-39]\\d{8}|[1-5]\\d{7}",
+      "national_number_pattern": "[1-359]\\d{8}|[1-5]\\d{7}",
       "possible_lengths": [
         8,
         9
@@ -5005,7 +5091,7 @@
     "TC": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-479]\\d{6})$",
+      "national_prefix_for_parsing": "([2-479]\\d{6})$|1",
       "national_prefix_transform_rule": "649$1",
       "strict_lengths": [
         7,
@@ -5027,7 +5113,7 @@
       "strict_lengths": [
         8
       ],
-      "national_number_pattern": "(?:22|[69]\\d|77)\\d{6}",
+      "national_number_pattern": "(?:22|[3689]\\d|77)\\d{6}",
       "possible_lengths": [
         8
       ],
@@ -5055,25 +5141,27 @@
       "strict_lengths": [
         8,
         9,
-        10
+        10,
+        13
       ],
-      "national_number_pattern": "1\\d{9}|[1689]\\d{8}|[1-57]\\d{7}",
+      "national_number_pattern": "(?:001800|[2-57]|[689]\\d)\\d{7}|1\\d{7,9}",
       "possible_lengths": [
         8,
         9,
-        10
+        10,
+        13
       ],
       "local_only_lengths": []
     },
     "TJ": {
       "country_code": 992,
       "international_prefix": "810",
-      "national_prefix_for_parsing": "8",
+      "national_prefix_for_parsing": "",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "(?:[02]0|11|[3-57-9]\\d)\\d{7}",
+      "national_number_pattern": "(?:[0-57-9]\\d|66)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -5128,7 +5216,7 @@
       "strict_lengths": [
         8
       ],
-      "national_number_pattern": "[1-6]\\d{7}",
+      "national_number_pattern": "[1-7]\\d{7}",
       "possible_lengths": [
         8
       ],
@@ -5157,7 +5245,7 @@
         5,
         7
       ],
-      "national_number_pattern": "(?:0800|[5-8]\\d{3})\\d{3}|[2-8]\\d{4}",
+      "national_number_pattern": "(?:0800|(?:[5-8]\\d\\d|999)\\d)\\d{3}|[2-8]\\d{4}",
       "possible_lengths": [
         5,
         7
@@ -5187,7 +5275,7 @@
     "TT": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-46-8]\\d{6})$",
+      "national_prefix_for_parsing": "([2-46-8]\\d{6})$|1",
       "national_prefix_transform_rule": "868$1",
       "strict_lengths": [
         7,
@@ -5249,7 +5337,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "(?:[26-8]\\d|41|90)\\d{7}",
+      "national_number_pattern": "(?:[25-8]\\d|41|90)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -5301,7 +5389,7 @@
       "strict_lengths": [
         10
       ],
-      "national_number_pattern": "[2-9]\\d{9}",
+      "national_number_pattern": "[2-9]\\d{9}|3\\d{6}",
       "possible_lengths": [
         10
       ],
@@ -5315,27 +5403,41 @@
       "national_prefix_for_parsing": "0",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
+        4,
+        5,
+        6,
         7,
         8,
-        10
+        9,
+        10,
+        11,
+        12,
+        13
       ],
-      "national_number_pattern": "(?:(?:4\\d{3}|9)\\d|80)\\d{5}|[249]\\d{7}",
+      "national_number_pattern": "0004\\d{2,9}|[1249]\\d{7}|2\\d{3,4}|(?:[49]\\d|80)\\d{5}",
       "possible_lengths": [
+        4,
+        5,
+        6,
         7,
         8,
-        10
+        9,
+        10,
+        11,
+        12,
+        13
       ],
       "local_only_lengths": []
     },
     "UZ": {
       "country_code": 998,
-      "international_prefix": "810",
-      "national_prefix_for_parsing": "8",
+      "international_prefix": "00",
+      "national_prefix_for_parsing": "",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "55501\\d{4}|(?:33|[679]\\d|88)\\d{7}",
+      "national_number_pattern": "(?:20|33|[5-9]\\d)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -5370,7 +5472,7 @@
     "VC": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-7]\\d{6})$",
+      "national_prefix_for_parsing": "([2-7]\\d{6})$|1",
       "national_prefix_transform_rule": "784$1",
       "strict_lengths": [
         7,
@@ -5403,7 +5505,7 @@
     "VG": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-578]\\d{6})$",
+      "national_prefix_for_parsing": "([2-578]\\d{6})$|1",
       "national_prefix_transform_rule": "284$1",
       "strict_lengths": [
         7,
@@ -5420,7 +5522,7 @@
     "VI": {
       "country_code": 1,
       "international_prefix": "011",
-      "national_prefix_for_parsing": "1|([2-9]\\d{6})$",
+      "national_prefix_for_parsing": "([2-9]\\d{6})$|1",
       "national_prefix_transform_rule": "340$1",
       "strict_lengths": [
         7,
@@ -5445,7 +5547,7 @@
         9,
         10
       ],
-      "national_number_pattern": "[12]\\d{9}|[135-9]\\d{8}|[16]\\d{7}|[16-8]\\d{6}",
+      "national_number_pattern": "[12]\\d{9}|[135-9]\\d{8}|[16]\\d{6,7}|7\\d{6}",
       "possible_lengths": [
         7,
         8,
@@ -5463,7 +5565,7 @@
         5,
         7
       ],
-      "national_number_pattern": "(?:[23]\\d|[48]8)\\d{3}|(?:[57]\\d|90)\\d{5}",
+      "national_number_pattern": "[57-9]\\d{6}|(?:[238]\\d|48)\\d{3}",
       "possible_lengths": [
         5,
         7
@@ -5476,11 +5578,13 @@
       "national_prefix_for_parsing": "",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        6
+        6,
+        9
       ],
-      "national_number_pattern": "(?:[45]0|68|72|8\\d)\\d{4}",
+      "national_number_pattern": "(?:40|72|8\\d{4})\\d{4}|[89]\\d{5}",
       "possible_lengths": [
-        6
+        6,
+        9
       ],
       "local_only_lengths": []
     },
@@ -5511,12 +5615,18 @@
       "national_prefix_transform_rule": "",
       "strict_lengths": [
         8,
-        9
+        9,
+        10,
+        11,
+        12
       ],
-      "national_number_pattern": "[23]\\d{7,8}|(?:4\\d\\d|[89]00)\\d{5}",
+      "national_number_pattern": "2\\d{7,8}|3\\d{7,11}|(?:4\\d\\d|[89]00)\\d{5}",
       "possible_lengths": [
         8,
-        9
+        9,
+        10,
+        11,
+        12
       ],
       "local_only_lengths": []
     },
@@ -5548,7 +5658,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "80\\d{7}|(?:26|63)9\\d{6}",
+      "national_number_pattern": "(?:639\\d|7093)\\d{5}|(?:26|80|9\\d)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -5586,7 +5696,7 @@
       "strict_lengths": [
         9
       ],
-      "national_number_pattern": "(?:63|80)0\\d{6}|(?:21|[79]\\d)\\d{7}",
+      "national_number_pattern": "800\\d{6}|(?:21|[579]\\d|63)\\d{7}",
       "possible_lengths": [
         9
       ],
@@ -5600,25 +5710,18 @@
       "national_prefix_for_parsing": "0",
       "national_prefix_transform_rule": "",
       "strict_lengths": [
-        5,
-        6,
         7,
-        8,
         9,
         10
       ],
-      "national_number_pattern": "2(?:[0-57-9]\\d{6,8}|6[0-24-9]\\d{6,7})|[38]\\d{9}|[35-8]\\d{8}|[3-6]\\d{7}|[1-689]\\d{6}|[1-3569]\\d{5}|[1356]\\d{4}",
+      "national_number_pattern": "8\\d{6}(?:\\d{3})?|[235-8]\\d{8}",
       "possible_lengths": [
-        5,
-        6,
         7,
-        8,
         9,
         10
       ],
       "local_only_lengths": [
-        3,
-        4
+        6
       ]
     }
   },
@@ -5854,8 +5957,7 @@
     "5": [
       8,
       9,
-      11,
-      12
+      11
     ],
     "6": [
       6,
@@ -5866,11 +5968,15 @@
       11,
       12,
       13,
-      14
+      14,
+      15,
+      16,
+      17
     ],
     "7": [
       7,
-      10
+      10,
+      14
     ],
     "8": [
       4,
@@ -5975,7 +6081,9 @@
       10
     ],
     "30": [
-      10
+      10,
+      11,
+      12
     ],
     "31": [
       5,
@@ -5983,7 +6091,8 @@
       7,
       8,
       9,
-      10
+      10,
+      11
     ],
     "32": [
       8,
@@ -6111,8 +6220,7 @@
     "52": [
       7,
       8,
-      10,
-      11
+      10
     ],
     "53": [
       4,
@@ -6141,6 +6249,7 @@
       11
     ],
     "57": [
+      4,
       7,
       8,
       10,
@@ -6166,7 +6275,8 @@
       7,
       8,
       9,
-      10
+      10,
+      12
     ],
     "62": [
       5,
@@ -6177,7 +6287,11 @@
       10,
       11,
       12,
-      13
+      13,
+      14,
+      15,
+      16,
+      17
     ],
     "63": [
       4,
@@ -6197,7 +6311,11 @@
       7,
       8,
       9,
-      10
+      10,
+      11,
+      12,
+      13,
+      14
     ],
     "65": [
       8,
@@ -6207,7 +6325,8 @@
     "66": [
       8,
       9,
-      10
+      10,
+      13
     ],
     "67": [
       6,
@@ -6221,44 +6340,55 @@
     ],
     "70": [
       6,
-      9
+      9,
+      13
     ],
     "71": [
       6,
-      9
+      9,
+      13
     ],
     "72": [
       6,
-      9
+      9,
+      13
     ],
     "73": [
       6,
-      9
+      9,
+      13
     ],
     "74": [
       6,
-      9
+      9,
+      13
     ],
     "75": [
       6,
-      9
+      9,
+      13
     ],
     "76": [
       6,
-      9
+      9,
+      13
     ],
     "77": [
       6,
-      9
+      9,
+      13
     ],
     "78": [
       6,
       9,
-      10
+      10,
+      13,
+      14
     ],
     "79": [
       6,
-      9
+      9,
+      13
     ],
     "81": [
       8,
@@ -6886,7 +7016,8 @@
       9
     ],
     "220": [
-      7
+      7,
+      9
     ],
     "221": [
       9
@@ -6902,7 +7033,7 @@
       9
     ],
     "225": [
-      8
+      10
     ],
     "226": [
       8
@@ -6914,11 +7045,12 @@
       8
     ],
     "229": [
-      8
+      10
     ],
     "230": [
       7,
-      8
+      8,
+      10
     ],
     "231": [
       7,
@@ -6935,10 +7067,8 @@
       9
     ],
     "234": [
-      5,
       6,
       7,
-      8,
       10,
       11,
       12,
@@ -6973,7 +7103,9 @@
     ],
     "243": [
       7,
-      9
+      8,
+      9,
+      10
     ],
     "244": [
       9
@@ -7046,12 +7178,8 @@
       9
     ],
     "263": [
-      3,
-      4,
-      5,
       6,
       7,
-      8,
       9,
       10
     ],
@@ -7068,7 +7196,8 @@
     ],
     "267": [
       7,
-      8
+      8,
+      10
     ],
     "268": [
       8,
@@ -7177,34 +7306,54 @@
       6
     ],
     "300": [
-      9
+      9,
+      10,
+      11
     ],
     "301": [
-      9
+      9,
+      10,
+      11
     ],
     "302": [
-      9
+      9,
+      10,
+      11
     ],
     "303": [
-      9
+      9,
+      10,
+      11
     ],
     "304": [
-      9
+      9,
+      10,
+      11
     ],
     "305": [
-      9
+      9,
+      10,
+      11
     ],
     "306": [
-      9
+      9,
+      10,
+      11
     ],
     "307": [
-      9
+      9,
+      10,
+      11
     ],
     "308": [
-      9
+      9,
+      10,
+      11
     ],
     "309": [
-      9
+      9,
+      10,
+      11
     ],
     "310": [
       4,
@@ -7213,7 +7362,8 @@
       7,
       8,
       9,
-      10
+      10,
+      11
     ],
     "311": [
       4,
@@ -7221,7 +7371,8 @@
       6,
       7,
       8,
-      9
+      9,
+      10
     ],
     "312": [
       4,
@@ -7229,7 +7380,8 @@
       6,
       7,
       8,
-      9
+      9,
+      10
     ],
     "313": [
       4,
@@ -7237,7 +7389,8 @@
       6,
       7,
       8,
-      9
+      9,
+      10
     ],
     "314": [
       4,
@@ -7245,7 +7398,8 @@
       6,
       7,
       8,
-      9
+      9,
+      10
     ],
     "315": [
       4,
@@ -7253,7 +7407,8 @@
       6,
       7,
       8,
-      9
+      9,
+      10
     ],
     "316": [
       4,
@@ -7261,7 +7416,8 @@
       6,
       7,
       8,
-      9
+      9,
+      10
     ],
     "317": [
       4,
@@ -7269,7 +7425,8 @@
       6,
       7,
       8,
-      9
+      9,
+      10
     ],
     "318": [
       4,
@@ -7277,7 +7434,8 @@
       6,
       7,
       8,
-      9
+      9,
+      10
     ],
     "319": [
       4,
@@ -7285,7 +7443,8 @@
       6,
       7,
       8,
-      9
+      9,
+      10
     ],
     "320": [
       7,
@@ -7446,7 +7605,8 @@
       6,
       7,
       8,
-      9
+      9,
+      12
     ],
     "360": [
       5,
@@ -7575,7 +7735,10 @@
     ],
     "383": [
       8,
-      9
+      9,
+      10,
+      11,
+      12
     ],
     "385": [
       6,
@@ -8423,10 +8586,12 @@
     "507": [
       7,
       8,
-      10
+      10,
+      11
     ],
     "508": [
-      6
+      6,
+      9
     ],
     "509": [
       8
@@ -8495,65 +8660,52 @@
     "520": [
       6,
       7,
-      9,
-      10,
-      11,
-      12
+      9
     ],
     "521": [
       6,
       7,
-      9,
-      10,
-      11
+      9
     ],
     "522": [
       6,
       7,
-      9,
-      10
+      9
     ],
     "523": [
       6,
       7,
-      9,
-      10
+      9
     ],
     "524": [
       6,
       7,
-      9,
-      10
+      9
     ],
     "525": [
       6,
       7,
-      9,
-      10
+      9
     ],
     "526": [
       6,
       7,
-      9,
-      10
+      9
     ],
     "527": [
       6,
       7,
-      9,
-      10
+      9
     ],
     "528": [
       6,
       7,
-      9,
-      10
+      9
     ],
     "529": [
       6,
       7,
-      9,
-      10
+      9
     ],
     "530": [
       3,
@@ -8822,6 +8974,7 @@
       10
     ],
     "570": [
+      3,
       6,
       7,
       8,
@@ -8830,54 +8983,63 @@
       11
     ],
     "571": [
+      3,
       6,
       7,
       9,
       10
     ],
     "572": [
+      3,
       6,
       7,
       9,
       10
     ],
     "573": [
+      3,
       6,
       7,
       9,
       10
     ],
     "574": [
+      3,
       6,
       7,
       9,
       10
     ],
     "575": [
+      3,
       6,
       7,
       9,
       10
     ],
     "576": [
+      3,
       6,
       7,
       9,
       10
     ],
     "577": [
+      3,
       6,
       7,
       9,
       10
     ],
     "578": [
+      3,
       6,
       7,
       9,
       10
     ],
     "579": [
+      3,
       6,
       7,
       9,
@@ -8962,9 +9124,16 @@
       7
     ],
     "598": [
+      4,
+      5,
+      6,
       7,
       8,
-      10
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "599": [
       7,
@@ -9048,7 +9217,9 @@
       7,
       8,
       9,
-      10
+      10,
+      11,
+      12
     ],
     "611": [
       4,
@@ -9056,7 +9227,8 @@
       6,
       7,
       8,
-      9
+      9,
+      11
     ],
     "612": [
       4,
@@ -9064,7 +9236,8 @@
       6,
       7,
       8,
-      9
+      9,
+      11
     ],
     "613": [
       4,
@@ -9072,7 +9245,8 @@
       6,
       7,
       8,
-      9
+      9,
+      11
     ],
     "614": [
       4,
@@ -9080,7 +9254,8 @@
       6,
       7,
       8,
-      9
+      9,
+      11
     ],
     "615": [
       4,
@@ -9088,7 +9263,8 @@
       6,
       7,
       8,
-      9
+      9,
+      11
     ],
     "616": [
       4,
@@ -9096,7 +9272,8 @@
       6,
       7,
       8,
-      9
+      9,
+      11
     ],
     "617": [
       4,
@@ -9104,7 +9281,8 @@
       6,
       7,
       8,
-      9
+      9,
+      11
     ],
     "618": [
       4,
@@ -9112,7 +9290,8 @@
       6,
       7,
       8,
-      9
+      9,
+      11
     ],
     "619": [
       4,
@@ -9120,7 +9299,8 @@
       6,
       7,
       8,
-      9
+      9,
+      11
     ],
     "620": [
       4,
@@ -9132,7 +9312,11 @@
       10,
       11,
       12,
-      13
+      13,
+      14,
+      15,
+      16,
+      17
     ],
     "621": [
       4,
@@ -9143,7 +9327,11 @@
       9,
       10,
       11,
-      12
+      12,
+      13,
+      14,
+      15,
+      16
     ],
     "622": [
       4,
@@ -9154,7 +9342,11 @@
       9,
       10,
       11,
-      12
+      12,
+      13,
+      14,
+      15,
+      16
     ],
     "623": [
       4,
@@ -9165,7 +9357,11 @@
       9,
       10,
       11,
-      12
+      12,
+      13,
+      14,
+      15,
+      16
     ],
     "624": [
       4,
@@ -9176,7 +9372,11 @@
       9,
       10,
       11,
-      12
+      12,
+      13,
+      14,
+      15,
+      16
     ],
     "625": [
       4,
@@ -9187,7 +9387,11 @@
       9,
       10,
       11,
-      12
+      12,
+      13,
+      14,
+      15,
+      16
     ],
     "626": [
       4,
@@ -9198,7 +9402,11 @@
       9,
       10,
       11,
-      12
+      12,
+      13,
+      14,
+      15,
+      16
     ],
     "627": [
       4,
@@ -9209,7 +9417,11 @@
       9,
       10,
       11,
-      12
+      12,
+      13,
+      14,
+      15,
+      16
     ],
     "628": [
       4,
@@ -9220,7 +9432,11 @@
       9,
       10,
       11,
-      12
+      12,
+      13,
+      14,
+      15,
+      16
     ],
     "629": [
       4,
@@ -9231,7 +9447,11 @@
       9,
       10,
       11,
-      12
+      12,
+      13,
+      14,
+      15,
+      16
     ],
     "630": [
       3,
@@ -9361,7 +9581,11 @@
       7,
       8,
       9,
-      10
+      10,
+      11,
+      12,
+      13,
+      14
     ],
     "641": [
       4,
@@ -9369,7 +9593,11 @@
       6,
       7,
       8,
-      9
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "642": [
       4,
@@ -9377,7 +9605,11 @@
       6,
       7,
       8,
-      9
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "643": [
       4,
@@ -9385,7 +9617,11 @@
       6,
       7,
       8,
-      9
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "644": [
       4,
@@ -9393,7 +9629,11 @@
       6,
       7,
       8,
-      9
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "645": [
       4,
@@ -9401,7 +9641,11 @@
       6,
       7,
       8,
-      9
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "646": [
       4,
@@ -9409,7 +9653,11 @@
       6,
       7,
       8,
-      9
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "647": [
       4,
@@ -9417,7 +9665,11 @@
       6,
       7,
       8,
-      9
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "648": [
       4,
@@ -9425,7 +9677,11 @@
       6,
       7,
       8,
-      9
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "649": [
       4,
@@ -9433,7 +9689,11 @@
       6,
       7,
       8,
-      9
+      9,
+      10,
+      11,
+      12,
+      13
     ],
     "650": [
       7,
@@ -9489,52 +9749,63 @@
       7,
       8,
       9,
-      10
+      10,
+      12,
+      13
     ],
     "661": [
       7,
       8,
-      9
+      9,
+      12
     ],
     "662": [
       7,
       8,
-      9
+      9,
+      12
     ],
     "663": [
       7,
       8,
-      9
+      9,
+      12
     ],
     "664": [
       7,
       8,
-      9
+      9,
+      12
     ],
     "665": [
       7,
       8,
-      9
+      9,
+      12
     ],
     "666": [
       7,
       8,
-      9
+      9,
+      12
     ],
     "667": [
       7,
       8,
-      9
+      9,
+      12
     ],
     "668": [
       7,
       8,
-      9
+      9,
+      12
     ],
     "669": [
       7,
       8,
-      9
+      9,
+      12
     ],
     "670": [
       7,
@@ -9574,7 +9845,8 @@
       7
     ],
     "681": [
-      6
+      6,
+      9
     ],
     "682": [
       5
@@ -9603,7 +9875,8 @@
     ],
     "689": [
       6,
-      8
+      8,
+      9
     ],
     "690": [
       4,
@@ -9619,413 +9892,523 @@
     ],
     "700": [
       5,
-      8
+      8,
+      12
     ],
     "701": [
       5,
-      8
+      8,
+      12
     ],
     "702": [
       5,
-      8
+      8,
+      12
     ],
     "703": [
       5,
-      8
+      8,
+      12
     ],
     "704": [
       5,
-      8
+      8,
+      12
     ],
     "705": [
       5,
-      8
+      8,
+      12
     ],
     "706": [
       5,
-      8
+      8,
+      12
     ],
     "707": [
       5,
-      8
+      8,
+      12
     ],
     "708": [
       5,
-      8
+      8,
+      12
     ],
     "709": [
       5,
-      8
+      8,
+      12
     ],
     "710": [
       5,
-      8
+      8,
+      12
     ],
     "711": [
       5,
-      8
+      8,
+      12
     ],
     "712": [
       5,
-      8
+      8,
+      12
     ],
     "713": [
       5,
-      8
+      8,
+      12
     ],
     "714": [
       5,
-      8
+      8,
+      12
     ],
     "715": [
       5,
-      8
+      8,
+      12
     ],
     "716": [
       5,
-      8
+      8,
+      12
     ],
     "717": [
       5,
-      8
+      8,
+      12
     ],
     "718": [
       5,
-      8
+      8,
+      12
     ],
     "719": [
       5,
-      8
+      8,
+      12
     ],
     "720": [
       5,
-      8
+      8,
+      12
     ],
     "721": [
       5,
-      8
+      8,
+      12
     ],
     "722": [
       5,
-      8
+      8,
+      12
     ],
     "723": [
       5,
-      8
+      8,
+      12
     ],
     "724": [
       5,
-      8
+      8,
+      12
     ],
     "725": [
       5,
-      8
+      8,
+      12
     ],
     "726": [
       5,
-      8
+      8,
+      12
     ],
     "727": [
       5,
-      8
+      8,
+      12
     ],
     "728": [
       5,
-      8
+      8,
+      12
     ],
     "729": [
       5,
-      8
+      8,
+      12
     ],
     "730": [
       5,
-      8
+      8,
+      12
     ],
     "731": [
       5,
-      8
+      8,
+      12
     ],
     "732": [
       5,
-      8
+      8,
+      12
     ],
     "733": [
       5,
-      8
+      8,
+      12
     ],
     "734": [
       5,
-      8
+      8,
+      12
     ],
     "735": [
       5,
-      8
+      8,
+      12
     ],
     "736": [
       5,
-      8
+      8,
+      12
     ],
     "737": [
       5,
-      8
+      8,
+      12
     ],
     "738": [
       5,
-      8
+      8,
+      12
     ],
     "739": [
       5,
-      8
+      8,
+      12
     ],
     "740": [
       5,
-      8
+      8,
+      12
     ],
     "741": [
       5,
-      8
+      8,
+      12
     ],
     "742": [
       5,
-      8
+      8,
+      12
     ],
     "743": [
       5,
-      8
+      8,
+      12
     ],
     "744": [
       5,
-      8
+      8,
+      12
     ],
     "745": [
       5,
-      8
+      8,
+      12
     ],
     "746": [
       5,
-      8
+      8,
+      12
     ],
     "747": [
       5,
-      8
+      8,
+      12
     ],
     "748": [
       5,
-      8
+      8,
+      12
     ],
     "749": [
       5,
-      8
+      8,
+      12
     ],
     "750": [
       5,
-      8
+      8,
+      12
     ],
     "751": [
       5,
-      8
+      8,
+      12
     ],
     "752": [
       5,
-      8
+      8,
+      12
     ],
     "753": [
       5,
-      8
+      8,
+      12
     ],
     "754": [
       5,
-      8
+      8,
+      12
     ],
     "755": [
       5,
-      8
+      8,
+      12
     ],
     "756": [
       5,
-      8
+      8,
+      12
     ],
     "757": [
       5,
-      8
+      8,
+      12
     ],
     "758": [
       5,
-      8
+      8,
+      12
     ],
     "759": [
       5,
-      8
+      8,
+      12
     ],
     "760": [
       5,
-      8
+      8,
+      12
     ],
     "761": [
       5,
-      8
+      8,
+      12
     ],
     "762": [
       5,
-      8
+      8,
+      12
     ],
     "763": [
       5,
-      8
+      8,
+      12
     ],
     "764": [
       5,
-      8
+      8,
+      12
     ],
     "765": [
       5,
-      8
+      8,
+      12
     ],
     "766": [
       5,
-      8
+      8,
+      12
     ],
     "767": [
       5,
-      8
+      8,
+      12
     ],
     "768": [
       5,
-      8
+      8,
+      12
     ],
     "769": [
       5,
-      8
+      8,
+      12
     ],
     "770": [
       5,
-      8
+      8,
+      12
     ],
     "771": [
       5,
-      8
+      8,
+      12
     ],
     "772": [
       5,
-      8
+      8,
+      12
     ],
     "773": [
       5,
-      8
+      8,
+      12
     ],
     "774": [
       5,
-      8
+      8,
+      12
     ],
     "775": [
       5,
-      8
+      8,
+      12
     ],
     "776": [
       5,
-      8
+      8,
+      12
     ],
     "777": [
       5,
-      8
+      8,
+      12
     ],
     "778": [
       5,
-      8
+      8,
+      12
     ],
     "779": [
       5,
-      8
+      8,
+      12
     ],
     "780": [
       5,
       8,
-      9
+      9,
+      12,
+      13
     ],
     "781": [
       5,
       8,
-      9
+      9,
+      12,
+      13
     ],
     "782": [
       5,
       8,
-      9
+      9,
+      12,
+      13
     ],
     "783": [
       5,
       8,
-      9
+      9,
+      12,
+      13
     ],
     "784": [
       5,
       8,
-      9
+      9,
+      12,
+      13
     ],
     "785": [
       5,
       8,
-      9
+      9,
+      12,
+      13
     ],
     "786": [
       5,
       8,
-      9
+      9,
+      12,
+      13
     ],
     "787": [
       5,
       8,
-      9
+      9,
+      12,
+      13
     ],
     "788": [
       5,
       8,
-      9
+      9,
+      12,
+      13
     ],
     "789": [
       5,
       8,
-      9
+      9,
+      12,
+      13
     ],
     "790": [
       5,
-      8
+      8,
+      12
     ],
     "791": [
       5,
-      8
+      8,
+      12
     ],
     "792": [
       5,
-      8
+      8,
+      12
     ],
     "793": [
       5,
-      8
+      8,
+      12
     ],
     "794": [
       5,
-      8
+      8,
+      12
     ],
     "795": [
       5,
-      8
+      8,
+      12
     ],
     "796": [
       5,
-      8
+      8,
+      12
     ],
     "797": [
       5,
-      8
+      8,
+      12
     ],
     "798": [
       5,
-      8
+      8,
+      12
     ],
     "799": [
       5,
-      8
+      8,
+      12
     ],
     "800": [
       8
@@ -10371,6 +10754,7 @@
       11
     ],
     "853": [
+      7,
       8
     ],
     "855": [
@@ -10493,7 +10877,8 @@
       11
     ],
     "870": [
-      9
+      9,
+      12
     ],
     "878": [
       12
@@ -10506,7 +10891,8 @@
       10
     ],
     "881": [
-      9
+      9,
+      10
     ],
     "882": [
       7,
@@ -10517,7 +10903,10 @@
       12
     ],
     "883": [
+      8,
       9,
+      10,
+      11,
       12
     ],
     "886": [
@@ -11032,7 +11421,9 @@
     ],
     "974": [
       7,
-      8
+      8,
+      9,
+      11
     ],
     "975": [
       6,

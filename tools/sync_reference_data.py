@@ -21,6 +21,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from _jar_version import bundled_in
+
 DUMPER = Path(__file__).resolve().parent / "_oracle" / "DumpRefData.java"
 DATA = Path(__file__).resolve().parents[1] / "src/gtfs_validator/data"
 TEST_DATA = Path(__file__).resolve().parents[1] / "tests/data"
@@ -96,7 +98,7 @@ def main() -> None:
     args = parser.parse_args()
 
     rows = run(args.jar)
-    source = {"source": "java.util / libphonenumber, as bundled in gtfs-validator 8.0.1"}
+    source = {"source": f"java.util / libphonenumber, as bundled in {bundled_in(args.jar)}"}
 
     # currency code -> Currency.getDefaultFractionDigits(), which drives
     # invalid_currency_amount. codes keeps the sorted set for the validity check.

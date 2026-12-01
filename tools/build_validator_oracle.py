@@ -21,6 +21,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from _jar_version import bundled_in
+
 ORACLE_SOURCE = Path(__file__).resolve().parent / "_oracle" / "Oracle.java"
 TLD_SOURCE = Path(__file__).resolve().parent / "_oracle" / "DumpTlds.java"
 OUT = Path(__file__).resolve().parents[1] / "tests/data/validator_oracle.json"
@@ -257,7 +259,7 @@ def dump_tlds(jar: str) -> None:
             {
                 "_meta": {
                     "source": "org.apache.commons.validator.routines.DomainValidator, "
-                    "as bundled in gtfs-validator 8.0.1",
+                    f"as bundled in {bundled_in(jar)}",
                     "note": "local TLDs apply only when allowLocal is set, which "
                     "upstream never sets",
                 },
@@ -293,7 +295,7 @@ def main() -> None:
             {
                 "_meta": {
                     "source": "org.apache.commons.validator.routines, "
-                    "as bundled in gtfs-validator 8.0.1",
+                    f"as bundled in {bundled_in(args.jar)}",
                     "method": "UrlValidator.getInstance().isValid / "
                     "EmailValidator.getInstance().isValid",
                 },
