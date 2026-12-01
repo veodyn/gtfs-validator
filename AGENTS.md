@@ -6,7 +6,7 @@ reasoning useful too, but the README is the better starting point.
 ## What this project is
 
 A pure-Python reimplementation of MobilityData's Java GTFS validator, pinned to
-its **v8.0.1** release (`d74d7177f9f7c6bc7adc69508bb939362f2cf770`). The whole
+its **v9.0.0** release (`ec14104c710e0fc3cafb5e3263dc65e3a63e1602`). The whole
 value is matching a rule set someone else owns, byte for byte where possible.
 
 Throughout this repo, "upstream" and "the jar" mean MobilityData's validator.
@@ -69,7 +69,7 @@ The differentials need `java` and the pinned jar:
 
 ```bash
 curl -sSL -o /tmp/gtfs-validator.jar \
-  https://github.com/MobilityData/gtfs-validator/releases/download/v8.0.1/gtfs-validator-8.0.1-cli.jar
+  https://github.com/MobilityData/gtfs-validator/releases/download/v9.0.0/gtfs-validator-9.0.0-cli.jar
 ```
 
 **What none of them covers is input nobody thought to build.** Every parity
