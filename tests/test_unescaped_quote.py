@@ -11,7 +11,7 @@ from gtfs_validator.parsefailure import (
     UnescapedQuote,
     unexpected_character_message,
 )
-from gtfs_validator.table_status import TableLoad, TableStatus
+from gtfs_validator.table_status import TableLoad
 
 HEADER = "stop_id,stop_name,stop_lat,stop_lon\n"
 
@@ -139,7 +139,7 @@ def test_the_row_before_a_failure_is_lost_as_the_jar_prefetches_it(tmp_path):
     )
     assert rows == []
     assert [n.code for n in found] == ["csv_parsing_failed"]
-    assert load.status is TableStatus.UNPARSABLE_ROWS
+    assert not load.is_indexable
 
 
 def test_rows_two_before_a_failure_are_kept(tmp_path):
@@ -150,18 +150,69 @@ def test_rows_two_before_a_failure_are_kept(tmp_path):
         + 'S2,"Sec"ond",40.71,-74.01\n',
     )
     assert [row["stop_id"] for row in rows] == ["S1"]
-    assert found[0].context == {
+    context = dict(found[0].context)
+    message = context.pop("message")
+    assert context == {
         "filename": "stops.txt",
         "charIndex": 93,
         "columnIndex": 1,
         "lineIndex": 3,
-        "message": UNESCAPED_QUOTE_MESSAGE,
         "parsedContent": "Sec",
     }
+    state = (
+        "Internal state when error was thrown: line=3, column=1, record=2, charIndex=93, "
+        "headers=[stop_id, stop_name, stop_lat, stop_lon], content parsed=Sec"
+    )
+    assert message.startswith(
+        UNESCAPED_QUOTE_MESSAGE + "\n" + state + "\nParser Configuration: CsvParserSettings:\n"
+    )
+    assert "\tMaximum number of characters per column=4096\n" in message
+    assert message.endswith("Quote escape escape character=null\n" + state)
+    assert len(message) == 1785
 
 
 def test_a_header_failure_reads_no_rows(tmp_path):
     rows, found, load = rows_and_notices(tmp_path, 'stop_id,"stop_na"me\nS1,Main\n')
     assert rows == []
     assert [n.code for n in found] == ["csv_parsing_failed"]
-    assert load.status is TableStatus.UNPARSABLE_ROWS
+    assert not load.is_indexable
+
+
+def message_for(tmp_path, body):
+    _, found, _ = rows_and_notices(tmp_path, body)
+    return found[0].context["message"]
+
+
+def test_the_column_cap_message_carries_the_parser_state_as_the_jar_does(tmp_path):
+    message = message_for(tmp_path, HEADER + 'S1,"' + "a" * 4097 + '",40.7,-74.0\n')
+    assert message.startswith(
+        "Length of parsed input (4097) exceeds the maximum number of characters defined in "
+        "your parser settings (4096). \nParser Configuration: CsvParserSettings:\n"
+    )
+    assert message.endswith(
+        "Internal state when error was thrown: line=1, column=1, record=0, charIndex=4137, "
+        "headers=[stop_id, stop_name, stop_lat, stop_lon], content parsed=" + "a" * 4096
+    )
+    assert len(message) == 5611
+
+
+def test_an_empty_parsed_content_is_left_out_of_the_state(tmp_path):
+    message = message_for(tmp_path, HEADER + 'S1,Main St,40.7,""x\n')
+    assert message.endswith("headers=[stop_id, stop_name, stop_lat, stop_lon]")
+    assert len(message) == 1745
+
+
+def test_a_header_failure_has_no_headers_in_its_state(tmp_path):
+    message = message_for(tmp_path, 'stop_id,"stop_na"me,stop_lat,stop_lon\nS1,Main,1,1\n')
+    assert message.endswith("line=0, column=1, record=0, charIndex=18, content parsed=stop_na")
+    assert len(message) == 1693
+
+
+def test_blank_lines_are_not_records(tmp_path):
+    message = message_for(tmp_path, HEADER + "S1,Main St,40.7,-74.0\n\n\n" + 'S2,"Sec"ond",1,1\n')
+    assert "line=4, column=1, record=1, charIndex=69," in message
+
+
+def test_parsed_content_holding_a_newline_keeps_only_the_headline(tmp_path):
+    body = HEADER + 'S1,"Ma\n"in",40.7,-74.0\n'
+    assert message_for(tmp_path, body) == UNESCAPED_QUOTE_MESSAGE

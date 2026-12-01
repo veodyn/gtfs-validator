@@ -2,7 +2,7 @@ import zipfile
 
 import pytest
 
-from gtfs_validator.columncap import ColumnCapScanner
+from gtfs_validator.columncap import ColumnCapScanner, ColumnTooLong
 from gtfs_validator.container import open_feed
 from gtfs_validator.csvparse import parse_table
 from gtfs_validator.notices import NoticeContainer
@@ -71,9 +71,17 @@ def test_a_row_ending_in_a_bare_carriage_return_continues_on_the_next_line(tmp_p
     assert codes(found) == ["invalid_row_length"]
 
 
-def test_a_crlf_terminator_does_not_count_toward_the_column_cap():
+def test_a_crlf_terminator_counts_toward_the_column_cap():
     scanner = ColumnCapScanner(8)
-    assert len(list(scanner.scan(["a,b\r\n", "1,12345678\r\n"]))) == 2
+    with pytest.raises(ColumnTooLong) as raised:
+        list(scanner.scan(["a,b\r\n", "1,12345678\r\n"]))
+    assert raised.value.char_index == 5 + 10 + 1
+
+
+def test_trailing_spaces_count_toward_the_column_cap():
+    with pytest.raises(ColumnTooLong) as raised:
+        list(ColumnCapScanner(8).scan(["a,b\n", "1,12345678 ,\n"]))
+    assert raised.value.content == "12345678"
 
 
 def test_content_after_a_carriage_return_after_a_closing_quote_is_unexpected():

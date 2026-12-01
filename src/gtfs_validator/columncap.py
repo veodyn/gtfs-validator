@@ -28,9 +28,6 @@ So four rules, none of which a plain reading suggests:
   doubled `""` inside a quoted field is one content character, a single quote, that consumes two.
 - **A newline inside a quoted field is content**, and the line index follows the physical line
   where parsing stopped rather than where the row began.
-
-`message` is **not** reproduced: upstream's is 5.6 KB of univocity's own settings dump. See
-a deliberate, measured difference from upstream's message text.
 """
 
 from __future__ import annotations
@@ -40,10 +37,10 @@ from enum import Enum
 
 from gtfs_validator.javatext import TRIM_CEILING, trim, utf16_length
 from gtfs_validator.parsefailure import (
-    UNESCAPED_QUOTE_MESSAGE,
+    UNESCAPED_QUOTE_HEADLINE,
     ColumnTooLong,
     UnescapedQuote,
-    unexpected_character_message,
+    unexpected_character_headline,
 )
 
 DEFAULT_MAX_CHARS_PER_COLUMN = 4096
@@ -76,7 +73,6 @@ class ColumnCapScanner:
         self._column_index = 0
         self._length = 0
         self._content: list[str] = []
-        self._pending_whitespace: list[str] = []
 
     def scan(self, lines: Iterable[str]) -> Iterator[str]:
         for line in lines:
@@ -118,7 +114,7 @@ class ColumnCapScanner:
         elif character == _ROW_BREAK:
             self._end_row()
         elif state is _Field.BARE:
-            self._take_bare(character, offset)
+            self._take(character, offset)
         elif character <= TRIM_CEILING and not self._in_header:
             return
         elif character == _QUOTE:
@@ -144,7 +140,7 @@ class ColumnCapScanner:
                 self._column_index,
                 self._line_index,
                 "".join(self._content),
-                UNESCAPED_QUOTE_MESSAGE,
+                UNESCAPED_QUOTE_HEADLINE,
             )
 
     def _after_close(self, character: str, offset: int) -> None:
@@ -158,14 +154,13 @@ class ColumnCapScanner:
                 self._column_index,
                 self._line_index,
                 "".join(self._content),
-                unexpected_character_message(character),
+                unexpected_character_headline(character),
             )
 
     def _start_field(self) -> None:
         self._state = _Field.START
         self._length = 0
         self._content = []
-        self._pending_whitespace = []
 
     def _end_field(self) -> None:
         self._row_has_content = True
@@ -178,15 +173,6 @@ class ColumnCapScanner:
         self._row_has_content = False
         self._column_index = 0
         self._start_field()
-
-    def _take_bare(self, character: str, offset: int) -> None:
-        if character <= TRIM_CEILING and not self._in_header:
-            self._pending_whitespace.append(character)
-            return
-        for whitespace in self._pending_whitespace:
-            self._take(whitespace, offset)
-        self._pending_whitespace = []
-        self._take(character, offset)
 
     def _take(self, character: str, offset: int) -> None:
         self._length += utf16_length(character)

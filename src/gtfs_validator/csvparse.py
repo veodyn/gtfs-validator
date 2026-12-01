@@ -26,7 +26,7 @@ from gtfs_validator.lineendings import (
     inspected_extent,
 )
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
-from gtfs_validator.parsefailure import ParseFailure
+from gtfs_validator.parsefailure import ParseFailure, ParserState
 from gtfs_validator.table_status import TableLoad, TableStatus
 
 MAX_ROW_NUMBER = 1_000_000_000
@@ -90,8 +90,11 @@ def _fetched_one_ahead(
     notices: NoticeContainer,
     load: TableLoad,
     stop: _ParseStop,
+    header: list[str],
+    cap: int,
 ) -> Iterator[Record]:
     pending: Record | None = None
+    records_before = 0
     while True:
         try:
             following = next(records)
@@ -100,12 +103,14 @@ def _fetched_one_ahead(
                 yield pending
             return
         except ParseFailure as failure:
-            notices.add(failure.notice(filename))
+            notices.add(failure.notice(filename, ParserState(records_before, header, cap)))
             load.fail(TableStatus.UNPARSABLE_ROWS)
             stop.units = failure.char_index
             return
         if pending is not None:
             yield pending
+        if not _is_skipped_line(following[1]):
+            records_before += 1
         pending = following
 
 
@@ -176,10 +181,6 @@ def _parsed_rows(
     text = io.TextIOWrapper(stream, encoding="utf-8-sig", errors="replace", newline="\n")
     source = RowText(ColumnCapScanner(max_chars_per_column).scan(text))
     records = _records(csv.reader(_with_bare_carriage_returns_shielded(source)), source)
-    # Rows are numbered by physical line, not by record. A row holding a quoted newline
-    # occupies more than one line and upstream reports the *last* of them: measured on a
-    # stops.txt whose second row spans lines 2 and 3, where the jar puts new_line_in_value at
-    # 3 and the following row's invalid_row_length at 4. Counting records said 2 and 3.
     line_number = 0
     header_units = 0
     try:
@@ -189,23 +190,16 @@ def _parsed_rows(
             header_units += utf16_length(header_text)
             if not _is_skipped_line(header_text):
                 break
-            # skipEmptyLines applies to the header row too, so the header is the first line
-            # with content on it. Taking a leading blank line as the header reported every
-            # required column missing and never read the real one.
     except StopIteration:
         load.fail(TableStatus.EMPTY_FILE)
         return
     except ParseFailure as failure:
-        notices.add(failure.notice(filename))
+        notices.add(failure.notice(filename, ParserState(0, None, max_chars_per_column)))
         load.fail(TableStatus.UNPARSABLE_ROWS)
         stop.units = failure.char_index
         return
     header = univocity_header(truncate_header(raw_header))
 
-    # Header notices are collected separately so their severity can be tested,
-    # exactly as CsvFileLoader does: an ERROR here returns a container marked
-    # INVALID_HEADERS and the rows are never scanned. Reading them anyway
-    # would emit per-row notices upstream never produces.
     load.columns = frozenset(header)
     header_notices = NoticeContainer()
     check_header(
@@ -223,10 +217,9 @@ def _parsed_rows(
             stop.units = header_units
         return
 
-    for raw_values, row_text in _fetched_one_ahead(records, filename, notices, load, stop):
-        # Advanced before any branch below, so a line the parser drops still costs its line
-        # number: measured on a feed whose short row sits on line 5 behind a blank line and a
-        # whitespace line, which the jar reports as row 5.
+    for raw_values, row_text in _fetched_one_ahead(
+        records, filename, notices, load, stop, header, max_chars_per_column
+    ):
         line_number += _lines_in(row_text)
         row_number = line_number
         values = univocity_values(raw_values, row_text)
@@ -243,11 +236,6 @@ def _parsed_rows(
         if len(values) == 0:
             continue
         if len(values) == 1 and values[0] == "":
-            # A line of three spaces is not a row at all: univocity trims it to nothing and
-            # skipEmptyLines drops it, so the jar reports nothing. What is left here is the
-            # case upstream's own comment describes, a whitespace line ending the file
-            # without a terminator, plus a lone `""`, which is not whitespace and so is never
-            # dropped.
             if _is_skipped_line(row_text):
                 continue
             notices.add(
@@ -278,7 +266,5 @@ def _parsed_rows(
         for field, value in zip(header, values, strict=False):
             if field == "":
                 continue
-            # Value-level checks belong to stage 3, which sees the schema and
-            # therefore applies them only to declared columns, as upstream does.
             row[field] = value
         yield row

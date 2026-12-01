@@ -10,13 +10,6 @@ The consequences are not confined to that one notice. A cell of a single space i
 bare and *present and empty* when quoted, so every rule asking whether a field was set inherits
 the difference, which cascaded into three other checks before it was fixed.
 
-This scanner answers the questions the reader cannot: per field, was it quoted and how many
-whitespace characters sat between its closing quote and the delimiter. A quote that does not
-close its field cleanly never reaches here: `columncap` raises it as `csv_parsing_failed`, which
-is upstream's RAISE_ERROR handling at v9.0.0. The values themselves otherwise still come from
-`csv.reader`, which stays the one authority on where a row ends: a quoted field may span lines,
-and reproducing that is the part worth not rewriting.
-
 One case is beyond repair here. univocity skips whitespace *before* an opening quote and then
 sees a quoted field, where `csv.reader` sees a literal one; `, "x" ,` therefore parses to
 different values on the two sides, and to a different field count when the quotes hold a comma.
