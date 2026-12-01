@@ -20,6 +20,7 @@ IMPLEMENTED: set[str] = {
     "unknown_file",
     "empty_file",
     "empty_required_file",
+    "invalid_line_ending",
     "invalid_input_files_in_subfolder",
     "too_many_rows",
     "csv_parsing_failed",
