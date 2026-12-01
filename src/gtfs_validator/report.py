@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from .javatext import double_string
+from .javawriter import buffered_utf8
 from .notices import NoticeContainer
 
 JAVA_PLAIN_NOTATION_FLOOR = 1e-3
@@ -104,31 +105,13 @@ def dumps_json(payload: object, *, pretty: bool = False, html_safe: bool = True)
 
 
 def write_text(text: str, path: Path) -> None:
-    """Write one report, creating the output directory as upstream does."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_bytes(buffered_utf8(text))
 
 
 def write_json(payload: dict, path: Path) -> None:
     """Indented, newline-terminated. Kept for callers that want a readable file."""
     write_text(dumps_json(payload, pretty=True) + "\n", path)
-
-
-# A lone surrogate cannot be encoded as UTF-8. json.loads accepts one from an
-# escape like \ud800, so a feed can put it in a notice's context, and write_json
-# then dies with UnicodeEncodeError before either report is written: the tool
-# produces nothing at all for a feed it should merely have complained about.
-# Each is replaced with U+FFFD, which is what the CSV reader already substitutes
-# for a malformed byte, so one unrepresentable character reads the same wherever it
-# came from.
-_SURROGATES = range(0xD800, 0xE000)
-REPLACEMENT = "\ufffd"
-
-
-def _encodable(value: str) -> str:
-    if not any(ord(char) in _SURROGATES for char in value):
-        return value
-    return "".join(REPLACEMENT if ord(char) in _SURROGATES else char for char in value)
 
 
 # A Decimal has to reach the file as a bare JSON number carrying its own scale, and `json` gives
@@ -146,8 +129,6 @@ def _json_safe(value: object) -> object:
         # str(Decimal) is BigDecimal.toString: it keeps the scale the feed wrote, so -1.20 stays
         # -1.20 and -1e-400 stays -1E-400 rather than underflowing to -0.0.
         return f"{_DECIMAL_MARK}{value}{_DECIMAL_MARK}"
-    if isinstance(value, str):
-        return _encodable(value)
     if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
         if value != value:
             return "NaN"

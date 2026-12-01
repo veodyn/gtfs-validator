@@ -73,6 +73,27 @@ listed by surface:
   Gson's number and string escaping in report.json, empty service-window bounds,
   and `missing_required_field` sources no longer lost when one source table
   fails.
+- A lone surrogate escape (`\ud800`) in `locations.geojson` is a valid Java
+  String, so the jar loads the file. What it writes differs by file, measured on
+  the v9.0.0 jar (`tools/diff_unparseable_report_against_upstream.sh`):
+  - `report.json` and `system_errors.json` go through
+    `Files.newBufferedWriter`, whose UTF-8 encoder reports an unmappable
+    character. Gson stops mid-document, the exception is logged, and the file is
+    cut at the first lone surrogate with exit 0. The 8192-character
+    `BufferedWriter` replays the buffer that held the failure, so the bytes of
+    that buffer before the surrogate appear twice when the failure came from a
+    full buffer and once when it came from the final partial buffer at close.
+    Buffers count UTF-16 units, so an astral character counts two. Reproduced
+    byte for byte on probes with the surrogate in buffer 0, buffer 1, and the
+    final buffer, with and without astral characters before it.
+  - `report.html` goes through `FileWriter`, whose encoder replaces, but
+    Thymeleaf has already escaped the surrogate to `&#55296;` (decimal
+    code point), so the page is complete.
+  - A feature `id` or geometry `type` carrying one loads, is compared in memory,
+    and never matches a CSV id, since CSV decoding cannot yield a lone
+    surrogate. Ours stores it with each lone surrogate spelled as U+FFFE and four
+    hex digits.
+  - A surrogate in a `properties` key or value is never read and changes nothing.
 
 Upstream files that only refactored, with no output change, were read and
 cleared one by one.
@@ -98,8 +119,6 @@ cleared one by one.
   255. v8.0.1 gave an `i_o_error` system error instead, so this changed in v9.
 - Unshrink, implode and deflate64 entries: the jar reads them, Python's zipfile
   cannot.
-- A lone `\ud800` escape in `locations.geojson` raises `UnicodeEncodeError`
-  in our loader. The jar loads it.
 - The real-feed corpus sweep. The README's agreement rate still describes
   v8.0.1:
 

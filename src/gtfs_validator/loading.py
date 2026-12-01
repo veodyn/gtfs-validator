@@ -19,6 +19,7 @@ from gtfs_validator.error_ids import AppError, CarriedFailure, ErrorIds
 from gtfs_validator.geojson import UnreadableGeoJson
 from gtfs_validator.geojson import parse as parse_geojson
 from gtfs_validator.geojson.constants import FEATURE_SCHEMA
+from gtfs_validator.geojson.decoding import storable
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
 from gtfs_validator.schema import Presence, TableSchema
 from gtfs_validator.store import ROW_NUMBER_COLUMN, FeedStore
@@ -218,6 +219,14 @@ def _load_geojson(feed: object, notices: NoticeContainer, store: FeedStore) -> T
     load.columns = frozenset(FEATURE_SCHEMA.column_names)
     store.insert_rows(
         FEATURE_SCHEMA,
-        ({**feature, ROW_NUMBER_COLUMN: feature["feature_index"]} for feature in features),
+        (
+            {
+                **feature,
+                "feature_id": storable(feature["feature_id"]),
+                "geometry_type": storable(feature["geometry_type"]),
+                ROW_NUMBER_COLUMN: feature["feature_index"],
+            }
+            for feature in features
+        ),
     )
     return load
