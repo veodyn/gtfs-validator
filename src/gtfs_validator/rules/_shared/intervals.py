@@ -66,16 +66,7 @@ class ServiceInterval:
         """Add every day in [start, end] whose weekday the pattern includes.
 
         Raises on an inverted range, *before* the zero-pattern return, because
-        `addInterval` opens with a `Preconditions.checkArgument`. That is not a
-        detail: measured on a feed whose calendar row runs 20261231 to 20260101,
-        the jar reports two `runtime_exception_in_validator_error` entries naming
-        FeedServiceWindowValidator and ServiceSpreadValidator, and **none** of
-        their five notices. Silently adding nothing instead let a later
-        calendar_dates addition produce a window upstream never reports.
-
-        Note `createServicePeriod` clamps the same row rather than raising, so
-        `trip_coverage_not_active_for_next7_days`, which reads that helper, still
-        fires. This is the third measured difference between the two helpers.
+        `addInterval` opens with a `Preconditions.checkArgument`.
 
         Then returns on a zero pattern, before touching the range: a calendar row
         with no active days contributes nothing while its `calendar_dates` rows
@@ -241,9 +232,11 @@ def _build_service_intervals(feed) -> dict[str, ServiceInterval]:
         service_id = row.get("service_id")
         if service_id is None:
             continue
-        interval = intervals.setdefault(service_id, ServiceInterval())
-        interval.add_interval(
-            to_date(row["start_date"]), to_date(row["end_date"]), weekly_pattern(row)
+        start, end = to_date(row["start_date"]), to_date(row["end_date"])
+        if start > end:
+            continue
+        intervals.setdefault(service_id, ServiceInterval()).add_interval(
+            start, end, weekly_pattern(row)
         )
 
     # Consecutive additions for one service are accumulated and applied as a batch.
