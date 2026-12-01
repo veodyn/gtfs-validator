@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "source": "java.util / libphonenumber, as bundled in gtfs-validator 8.0.1"
+    "source": "java.util / libphonenumber, as bundled in gtfs-validator 9.0.0"
   },
   "names": [
     "Africa/Abidjan",

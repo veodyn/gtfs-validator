@@ -33,7 +33,13 @@ from pathlib import Path
 from gtfs_validator.conditional_files import check_conditional_files
 from gtfs_validator.container import GEOJSON_FILE, FeedContainer, open_feed
 from gtfs_validator.csvparse import parse_table
-from gtfs_validator.loading import _load_geojson, _load_table, _system_error
+from gtfs_validator.loading import (
+    _load_geojson,
+    _load_table,
+    _system_error,
+    abort_loading,
+    is_unopenable_member,
+)
 from gtfs_validator.notices import NoticeContainer
 from gtfs_validator.rules.feedview import FeedView
 from gtfs_validator.schema import load_schemas
@@ -76,6 +82,7 @@ def load_tables(
     the caller with a multi-million-row feed to get through.
     """
     loads: dict[str, TableLoad] | None = None
+    unopenable: list[str] = []
     if threads > 1 and wanted is None:
         # The parallel path is opt-in and must be invisible:
         # tools/diff_across_threads.sh holds it to byte-identical reports. None
@@ -84,7 +91,7 @@ def load_tables(
         from gtfs_validator.parallel_load import load_tables_parallel
 
         loads = load_tables_parallel(
-            feed, path, schemas, store, notices, system_errors, country_code, threads
+            feed, path, schemas, store, notices, system_errors, country_code, threads, unopenable
         )
     if loads is None:
         loads = {}
@@ -102,7 +109,10 @@ def load_tables(
                 # would emit duplicate_key notices a full load would not.
                 store.drop_table(filename)
                 loads.pop(filename, None)
-                _system_error(system_errors, filename, exc)
+                if is_unopenable_member(exc):
+                    unopenable.append(filename)
+                else:
+                    _system_error(system_errors, filename, exc)
     # locations.geojson is not a .txt table, so it is loaded on its own path. Its
     # TableLoad joins the same map, so a file that ends UNPARSABLE_ROWS looks
     # empty to a file rule exactly as a CSV table in that state does.
@@ -110,7 +120,12 @@ def load_tables(
         try:
             loads[GEOJSON_FILE] = _load_geojson(feed, notices, store)
         except Exception as exc:  # noqa: BLE001 - reported, not swallowed
-            _system_error(system_errors, GEOJSON_FILE, exc)
+            if is_unopenable_member(exc):
+                unopenable.append(GEOJSON_FILE)
+            else:
+                _system_error(system_errors, GEOJSON_FILE, exc)
+    if unopenable:
+        raise abort_loading(unopenable)
     return loads
 
 

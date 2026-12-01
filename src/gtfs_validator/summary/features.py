@@ -1,9 +1,5 @@
 """`summary.gtfsFeatures`, ported from `FeedMetadata.loadSpecFeatures`.
 
-Thirty-four features. Fourteen are decided by a file holding at least one row,
-and twenty-three by a field being set on at least one row; three names appear in
-both passes, which is where the one subtlety lives.
-
 **Order and value come from different passes.** `specFeatures` upstream is a
 `LinkedHashMap` whose key, `FeatureMetadata`, defines equality on the feature
 *name* alone and ignores the group. The file pass inserts `Pathway Connections`,
@@ -60,6 +56,7 @@ FILE_BASED: tuple[tuple[str, str | None, str], ...] = (
     ("Feed Information", None, "feed_info.txt"),
     ("Attributions", None, "attributions.txt"),
     ("Translations", None, "translations.txt"),
+    ("License Information", None, "licenses.txt"),
     ("Fares V1", "Fares", "fare_attributes.txt"),
     ("Fare Products", "Fares", "fare_products.txt"),
     ("Fare Transfers", "Fares", "fare_transfer_rules.txt"),

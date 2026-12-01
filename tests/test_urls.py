@@ -49,23 +49,26 @@ def test_userinfo_is_validated_not_just_stripped():
     assert not is_valid_url("http://@example.com/")  # empty userinfo needs a char
 
 
-def test_bracketed_ipv6_follows_the_commons_charset_not_ipaddress():
-    # The bracketed branch is [0-9a-fA-F:]+, so a scope id and the dotted
-    # IPv4-mapped form are rejected even though ipaddress parses both.
+def test_bracketed_ipv6_admits_the_dotted_form_but_not_a_scope_id():
     assert is_valid_url("http://[::1]/")
     assert is_valid_url("http://[1:2:3:4:5:6:7:8]/")
+    assert is_valid_url("http://[::ffff:192.0.2.1]/")
     assert not is_valid_url("http://[fe80::1%eth0]/")
-    assert not is_valid_url("http://[::ffff:192.0.2.1]/")
-    assert not is_valid_url("http://[gggg::1]/")  # charset ok, address is not
+    assert not is_valid_url("http://[gggg::1]/")
     assert not is_valid_url("http://[]/")
 
 
-def test_port_range_is_checked_on_the_domain_branch_only():
-    # A commons quirk, measured: the bracketed branch never range-checks its port.
+def test_the_port_range_is_checked_on_both_host_branches():
     assert not is_valid_url("http://example.com:65536")
     assert is_valid_url("http://example.com:65535")
-    assert is_valid_url("http://[::1]:99999")
+    assert not is_valid_url("http://[::1]:99999")
+    assert is_valid_url("http://[::1]:65535/")
     assert not is_valid_url("http://[::1]:port")
+
+
+def test_userinfo_may_precede_a_bracketed_host():
+    assert is_valid_url("http://user@[::1]:8080/")
+    assert is_valid_url("http://user:pass@[2001:db8::1]/")
 
 
 def test_the_whole_authority_is_idn_normalised_not_just_the_host():
@@ -96,14 +99,23 @@ def test_a_punycoded_tld_is_not_a_special_case():
     assert is_valid_url("http://example.xn--fiqs8s")
 
 
-def test_the_ipv6_branch_shares_the_port_and_extra_groups():
-    # The port and the trailing "extra" sit outside the alternation in commons'
-    # AUTHORITY_REGEX, so a bracketed host tolerates trailing whitespace exactly
-    # as a domain does. Splitting the branches by hand loses that.
-    assert is_valid_url("http://[::1]:80   /")
-    assert is_valid_url("http://[::1]:80 ")
-    assert is_valid_url("http://[::1]   /")
-    assert is_valid_url("http://example.com:80   /")
+def test_java_uri_rejects_whitespace_anywhere_before_commons_sees_it():
+    assert not is_valid_url("http://[::1]:80   /")
+    assert not is_valid_url("http://example.com:80   /")
+    assert not is_valid_url("http://example.com ")
+    assert not is_valid_url("http://example.com/#a b")
+
+
+def test_java_uri_rejects_a_malformed_escape_in_any_component():
+    assert not is_valid_url("http://example.com/a%zz")
+    assert not is_valid_url("http://example.com/?a%")
+    assert not is_valid_url("http://us%zzer@example.com/")
+
+
+def test_the_path_is_decoded_before_the_parent_and_double_slash_checks():
+    assert not is_valid_url("http://example.com/%2e%2e/a")
+    assert not is_valid_url("http://example.com/a%2F%2Fb")
+    assert is_valid_url("http://example.com/a%20b")
 
 
 def test_java_character_classes_are_ascii_only():
@@ -114,8 +126,7 @@ def test_java_character_classes_are_ascii_only():
     assert not is_valid_url("http://example.com/日本")
     assert not is_valid_url("http://example.com/\u0660")
     assert is_valid_url("http://example.com/cafe")
-    # A non-breaking space is not whitespace to Java, so the query accepts it.
-    assert is_valid_url("http://example.com/?a=\xa0b")
+    assert not is_valid_url("http://example.com/?a=\xa0b")
     assert not is_valid_url("http://example.com/?a= b")
 
 

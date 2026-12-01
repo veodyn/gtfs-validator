@@ -31,8 +31,8 @@ class Notice:
         return f"{self.code}{self.severity.value}"
 
 
-MAX_TOTAL_NOTICES = 10_000_000
-MAX_NOTICES_PER_TYPE = 100_000
+MAX_TOTAL_NOTICES = 200_000
+MAX_NOTICES_PER_TYPE = 2_000
 MAX_EXPORTS_PER_TYPE = 1_000
 
 
@@ -54,6 +54,7 @@ class NoticeContainer:
         self.max_exports_per_type = max_exports_per_type
         self._notices: list[Notice] = []
         self._counts: dict[str, int] = {}
+        self._retained: dict[str, int] = {}
         self._has_errors = False
         self._has_warnings = False
         self._error_count = 0
@@ -66,22 +67,20 @@ class NoticeContainer:
         elif notice.severity is Severity.WARNING:
             self._has_warnings = True
 
-        count = self._counts.get(key, 0) + 1
-        self._counts[key] = count
+        self._counts[key] = self._counts.get(key, 0) + 1
+        if self._claim_retention(key):
+            self._notices.append(notice)
 
-        if len(self._notices) >= self.max_total or count > self.max_per_type:
-            return
-        self._notices.append(notice)
+    def _claim_retention(self, mapping_key: str) -> bool:
+        retained = self._retained.get(mapping_key, 0)
+        if retained >= self.max_per_type:
+            return False
+        if retained > 0 and len(self._notices) >= self.max_total:
+            return False
+        self._retained[mapping_key] = retained + 1
+        return True
 
     def observe_dropped(self, mapping_key: str, severity: Severity, count: int = 1) -> None:
-        """`add`'s bookkeeping without retention, for the parallel loader's replay.
-
-        A worker that already knows a notice cannot be retained (its local count
-        passed the per-type cap, and local counts never exceed the parent's at
-        replay time) sends only the key, severity and how many; the counts, flags
-        and `error_count` must still move exactly as that many capped `add` calls
-        would move them.
-        """
         if severity is Severity.ERROR:
             self._has_errors = True
             self._error_count += count
@@ -94,20 +93,11 @@ class NoticeContainer:
             self.add(notice)
 
     def merge(self, other: NoticeContainer) -> None:
-        """Absorb another container, mirroring upstream NoticeContainer.addAll.
-
-        Not the same as add_all over its notices: the counts are summed rather
-        than recomputed, so a type that hit the per-type cap in the other
-        container still contributes its full total. Forwarding only the retained
-        notices would make totalNotices undercount.
-
-        The caps are deliberately not re-applied to the merged notices, matching
-        upstream: its javadoc warns that the result may hold more than the maxima,
-        because each container already applied them on the way in.
-        """
-        self._notices.extend(other._notices)
         for key, count in other._counts.items():
             self._counts[key] = self._counts.get(key, 0) + count
+        for notice in other._notices:
+            if self._claim_retention(notice.mapping_key):
+                self._notices.append(notice)
         self._has_errors = self._has_errors or other._has_errors
         self._has_warnings = self._has_warnings or other._has_warnings
         self._error_count += other._error_count

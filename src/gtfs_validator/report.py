@@ -12,7 +12,11 @@ import re
 from decimal import Decimal
 from pathlib import Path
 
+from .javatext import double_string
 from .notices import NoticeContainer
+
+JAVA_PLAIN_NOTATION_FLOOR = 1e-3
+JAVA_PLAIN_NOTATION_CEILING = 1e7
 
 
 def _entries(container: NoticeContainer) -> list[dict]:
@@ -50,7 +54,21 @@ def build_system_errors(container: NoticeContainer) -> dict:
     return {"notices": _entries(container)}
 
 
-def dumps_json(payload: dict, *, pretty: bool = False) -> str:
+GSON_ALWAYS_ESCAPED = str.maketrans({"\u2028": "\\u2028", "\u2029": "\\u2029"})
+GSON_HTML_SAFE_ESCAPED = str.maketrans(
+    {
+        "\u2028": "\\u2028",
+        "\u2029": "\\u2029",
+        "<": "\\u003c",
+        ">": "\\u003e",
+        "&": "\\u0026",
+        "=": "\\u003d",
+        "'": "\\u0027",
+    }
+)
+
+
+def dumps_json(payload: object, *, pretty: bool = False, html_safe: bool = True) -> str:
     """Serialise a report the way Gson does, compact unless `-p` was given.
 
     Two things here are byte-level parity rather than taste, both measured
@@ -81,7 +99,7 @@ def dumps_json(payload: dict, *, pretty: bool = False) -> str:
         ensure_ascii=False,
         allow_nan=False,
     )
-    # Unquote the marked decimals: "\ufffe-1.20\ufffe" becomes the bare number -1.20.
+    text = text.translate(GSON_HTML_SAFE_ESCAPED if html_safe else GSON_ALWAYS_ESCAPED)
     return re.sub(f'"{_DECIMAL_MARK}([^"]*){_DECIMAL_MARK}"', r"\1", text)
 
 
@@ -134,6 +152,10 @@ def _json_safe(value: object) -> object:
         if value != value:
             return "NaN"
         return "Infinity" if value > 0 else "-Infinity"
+    if isinstance(value, float) and value != 0 and not (
+        JAVA_PLAIN_NOTATION_FLOOR <= abs(value) < JAVA_PLAIN_NOTATION_CEILING
+    ):
+        return f"{_DECIMAL_MARK}{double_string(value)}{_DECIMAL_MARK}"
     if isinstance(value, dict):
         return {k: _json_safe(v) for k, v in value.items()}
     if isinstance(value, list):

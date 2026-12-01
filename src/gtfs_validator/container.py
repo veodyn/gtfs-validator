@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import IO
 
 from gtfs_validator import javahash, schema
+from gtfs_validator.error_ids import AppError, ErrorIds
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
+from gtfs_validator.zipmethods import commons_compress_can_open
 
 REQUIRED_FILES = schema.REQUIRED_FILES
 RECOMMENDED_FILES = schema.RECOMMENDED_FILES
@@ -199,9 +201,16 @@ class FeedContainer:
 
     def open_table(self, name: str) -> IO[bytes]:
         entry = self.entry_name(name)
-        if self._zf is not None:
-            return self._zf.open(self._entries.get(entry, entry))
-        return (self.path / entry).open("rb")
+        if self._zf is None:
+            return (self.path / entry).open("rb")
+        info = self._entries.get(entry)
+        if info is not None and not commons_compress_can_open(info):
+            raise AppError(
+                ErrorIds.FEED_MEMBER_UNOPENABLE,
+                f"Unsupported compression method {info.compress_type} or encryption",
+                {"filename": name},
+            )
+        return self._zf.open(info if info is not None else entry)
 
     def compress_type(self, name: str) -> int | None:
         if self._zf is None:

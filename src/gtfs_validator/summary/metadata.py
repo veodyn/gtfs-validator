@@ -94,24 +94,18 @@ def agencies(view: FeedView) -> list[dict[str, str]]:
     ]
 
 
-def _service_window(view: FeedView) -> tuple[str, str, str]:
-    """The window as (combined, start, end), all "" when it cannot be computed.
+def _parsed_successfully(view: FeedView, filename: str) -> bool:
+    return not view.dependency_failed(filename)
 
-    Upstream gates on trips.txt plus at least one of calendar.txt and
-    calendar_dates.txt having parsed, then swallows any exception from the
-    computation and writes empty strings in a `finally`. Both halves matter: the
-    gate keeps a feed with no calendars out, and the swallow keeps a summary
-    failure from taking the whole report down with it.
-    """
-    has_calendar = not view.is_missing("calendar.txt") and not view.dependency_failed(
-        "calendar.txt"
-    )
-    has_dates = not view.is_missing("calendar_dates.txt") and not view.dependency_failed(
-        "calendar_dates.txt"
-    )
-    trips_ok = not view.is_missing("trips.txt") and not view.dependency_failed("trips.txt")
-    if not trips_ok or not (has_calendar or has_dates):
-        return ("", "", "")
+
+def _service_window(view: FeedView) -> tuple[str, str, str] | None:
+    if not _parsed_successfully(view, "trips.txt"):
+        return None
+    if not (
+        _parsed_successfully(view, "calendar.txt")
+        or _parsed_successfully(view, "calendar_dates.txt")
+    ):
+        return None
     try:
         window = total_service_window(view)
     except Exception:  # noqa: BLE001 - upstream logs and carries on with empty strings
@@ -148,10 +142,9 @@ def feed_info(view: FeedView) -> dict[str, str]:
             info[key] = "" if value is None else str(to_date(int(value)))
     info["feedEmail"] = str(first.get("feed_contact_email") or "") if first else ""
 
-    _, start, end = _service_window(view)
-    if start or end:
-        info["feedServiceWindowStart"] = start
-        info["feedServiceWindowEnd"] = end
+    window = _service_window(view)
+    if window is not None:
+        _, info["feedServiceWindowStart"], info["feedServiceWindowEnd"] = window
     return info
 
 
@@ -180,11 +173,9 @@ def feed_info_display(view: FeedView) -> dict[str, str]:
         if view.has_column("feed_info.txt", column) and first is not None:
             value = first.get(column)
             info[label] = "" if value is None else str(to_date(int(value)))
-    combined, start, end = _service_window(view)
-    if start or end or combined:
-        info["Service Window"] = combined
-        info["Service Window Start"] = start
-        info["Service Window End"] = end
+    window = _service_window(view)
+    if window is not None:
+        info["Service Window"], info["Service Window Start"], info["Service Window End"] = window
     return info
 
 
@@ -196,7 +187,8 @@ def service_window_label(view: FeedView) -> str:
     after filtering nulls, so a window with one bound would render without the
     separator; in practice both bounds are set together or neither is.
     """
-    return _service_window(view)[0]
+    window = _service_window(view)
+    return "" if window is None else window[0]
 
 
 def filenames(present: frozenset[str]) -> list[str]:

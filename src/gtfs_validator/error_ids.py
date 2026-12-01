@@ -25,6 +25,8 @@ class ErrorIds(StrEnum):
     FEED_UNREADABLE_ARCHIVE = "E_FEED_001"
     FEED_DECODE_FAIL = "E_FEED_002"
     FEED_TABLE_READ_FAIL = "E_FEED_003"
+    FEED_MEMBER_UNOPENABLE = "E_FEED_004"
+    FEED_LOADING_ABORTED = "E_FEED_005"
 
     # ── Upstream sync (SYNC) ──────────────────────────────────────
     SYNC_CLONE_FAIL = "E_SYNC_001"

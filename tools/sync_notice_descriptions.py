@@ -27,6 +27,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from _jar_version import bundled_in
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "tools" / "_oracle" / "RenderMarkdown.java"
 SCHEMA = ROOT / "src" / "gtfs_validator" / "data" / "notice_schema.json"
@@ -89,7 +91,7 @@ def main() -> int:
     payload = {
         "_meta": {
             "method": "NoticeView.getDescription(), flexmark Parser + HtmlRenderer at defaults",
-            "source": "gtfs-validator 8.0.1",
+            "source": bundled_in(args.jar),
         },
         "descriptions": dict(sorted(rendered.items())),
     }

@@ -114,7 +114,9 @@ public class DumpRefData {
           "VALID_PHONE_NUMBER_PATTERN",
           "EXTN_PATTERN",
           "VALID_ALPHA_PHONE_PATTERN",
-          "SECOND_NUMBER_START_PATTERN"
+          "SECOND_NUMBER_START_PATTERN",
+          "RFC3966_GLOBAL_NUMBER_DIGITS_PATTERN",
+          "RFC3966_DOMAINNAME_PATTERN"
         }) {
       Field field = PhoneNumberUtil.class.getDeclaredField(name);
       field.setAccessible(true);

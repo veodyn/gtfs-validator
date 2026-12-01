@@ -23,11 +23,13 @@ from pathlib import Path
 
 from gtfs_validator import cliargs, fetch, htmlreport
 from gtfs_validator.cliargs import EXIT_OK, EXIT_RUNNER, EXIT_USAGE, UsageError
-from gtfs_validator.loading import _system_error
+from gtfs_validator.error_ids import AppError
+from gtfs_validator.loading import _system_error, is_aborted_loading
 from gtfs_validator.notices import NoticeContainer
 from gtfs_validator.pipeline import run_validation
 from gtfs_validator.report import build_report, build_system_errors, dumps_json, write_text
 from gtfs_validator.summary import FeedFacts, Register, RunConfig, build_summary
+from gtfs_validator.summary.performance import PerformanceTracker
 from gtfs_validator.version import VERSION
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -68,6 +70,16 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stdout", action="store_true", help="write the validation report to stdout"
+    )
+    parser.add_argument(
+        "--http_header",
+        action="append",
+        default=[],
+        metavar="'Name: Value'",
+        help="HTTP header sent when downloading --url; repeatable, comma-separated",
+    )
+    parser.add_argument(
+        "-q", "--quiet", action="store_true", help="silence non-critical log messages"
     )
     parser.add_argument(
         "--fail-on-error",
@@ -141,7 +153,8 @@ def _source(args, system_errors: NoticeContainer, work: str) -> str | None:
     target = fetch.target_for(args.storage_directory, Path(work))
     agent = fetch.user_agent(VERSION, ".".join(str(part) for part in sys.version_info[:3]))
     try:
-        return str(fetch.download(args.url, target, agent))
+        headers = cliargs.http_headers(args.http_header)
+        return str(fetch.download(args.url, target, agent, headers))
     except Exception as exc:  # noqa: BLE001 - reported, not swallowed
         _system_error(system_errors, args.url, exc)
         return None
@@ -188,28 +201,37 @@ def main(argv: list[str] | None = None) -> int:
     register = Register.new()
     validated_at, today = _stamp()
     started = time.monotonic()
+    tracker = PerformanceTracker.begin()
     facts: FeedFacts | None = None
     opened = False
 
     with tempfile.TemporaryDirectory(prefix="gtfs-validator-fetch-") as work:
         source = _source(args, system_errors, work)
         if source is not None:
-            facts, opened = run_validation(
-                Path(source),
-                notices,
-                system_errors,
-                cliargs.country_code(args.country_code) if args.country_code else "",
-                validation_date,
-                max(1, args.threads),
-                register,
-            )
+            try:
+                facts, opened = run_validation(
+                    Path(source),
+                    notices,
+                    system_errors,
+                    cliargs.country_code(args.country_code) if args.country_code else "",
+                    validation_date,
+                    max(1, args.threads),
+                    register,
+                    tracker,
+                )
+            except AppError as exc:
+                if not is_aborted_loading(exc):
+                    raise
+                tracker.stop()
+                print(f"gtfs-validator: Validation stopped: {exc}", file=sys.stderr)
+                return EXIT_RUNNER
 
+    validation_time_seconds = time.monotonic() - started if opened else None
+    performance = tracker.stop()
     register.register("validate")
     config = _config(args, validated_at, validation_date)
     report = {
-        "summary": build_summary(
-            config, facts, time.monotonic() - started if opened else None, register
-        ),
+        "summary": build_summary(config, facts, validation_time_seconds, register, performance),
         **build_report(notices),
     }
 

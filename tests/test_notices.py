@@ -75,3 +75,86 @@ def test_merge_sums_counts_rather_than_recounting():
     assert sum(len(group) for group in main.grouped().values()) == 2
     assert main.has_errors()
     assert main.error_count() == 5
+
+
+def _unknown_file(index: int = 0) -> Notice:
+    return Notice("unknown_file", Severity.INFO, {"filename": f"extra{index}.md"})
+
+
+def _missing_required_file() -> Notice:
+    return Notice("missing_required_file", Severity.ERROR, {"filename": "stops.txt"})
+
+
+def _retained(container: NoticeContainer) -> int:
+    return sum(len(group) for group in container.grouped().values())
+
+
+def test_the_retention_caps_are_upstreams():
+    from gtfs_validator.notices import MAX_NOTICES_PER_TYPE, MAX_TOTAL_NOTICES
+
+    assert (MAX_TOTAL_NOTICES, MAX_NOTICES_PER_TYPE) == (200_000, 2_000)
+
+
+def test_merge_applies_the_per_type_cap():
+    container = NoticeContainer(max_total=1_000, max_per_type=5, max_exports_per_type=5)
+    for index in range(20):
+        row = NoticeContainer()
+        row.add(_unknown_file(index))
+        container.merge(row)
+    assert _retained(container) == 5
+    assert container.count_for("unknown_file0") == 20
+
+
+def test_merge_applies_the_total_cap():
+    container = NoticeContainer(max_total=7, max_per_type=1_000, max_exports_per_type=1_000)
+    for index in range(20):
+        other = NoticeContainer()
+        other.add(_unknown_file(index))
+        other.add(_missing_required_file())
+        container.merge(other)
+    assert _retained(container) == 7
+
+
+def test_add_stops_at_the_total_once_every_type_is_represented():
+    container = NoticeContainer(max_total=30, max_per_type=16, max_exports_per_type=16)
+    for index in range(35):
+        container.add(_unknown_file(index))
+        container.add(_missing_required_file())
+    assert _retained(container) == 30
+
+
+def test_the_total_cap_still_retains_the_first_notice_of_each_type():
+    container = NoticeContainer(max_total=4, max_per_type=2, max_exports_per_type=10)
+    other = NoticeContainer()
+    for _ in range(3):
+        other.add(_missing_required_file())
+        other.add(_unknown_file())
+    other.add(Notice("empty_file", Severity.ERROR, {"filename": "agency.txt"}))
+    container.merge(other)
+    assert {key: len(group) for key, group in container.grouped().items()} == {
+        "empty_file2": 1,
+        "missing_required_file2": 2,
+        "unknown_file0": 2,
+    }
+    assert container.count_for("missing_required_file2") == 3
+
+
+def test_add_past_the_total_cap_still_retains_the_first_notice_of_a_new_type():
+    container = NoticeContainer(max_total=2, max_per_type=10, max_exports_per_type=10)
+    for index in range(3):
+        container.add(_unknown_file(index))
+    container.add(_missing_required_file())
+    assert {key: len(group) for key, group in container.grouped().items()} == {
+        "missing_required_file2": 1,
+        "unknown_file0": 2,
+    }
+
+
+def test_merge_keeps_the_flags_when_every_notice_is_dropped():
+    container = NoticeContainer(max_total=0, max_per_type=0, max_exports_per_type=0)
+    other = NoticeContainer()
+    other.add(_missing_required_file())
+    other.add(Notice("missing_recommended_file", Severity.WARNING, {"filename": "feed_info.txt"}))
+    container.merge(other)
+    assert _retained(container) == 0
+    assert container.has_errors() and container.has_warnings()

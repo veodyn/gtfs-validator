@@ -9,12 +9,6 @@
 # The existing harness extracts report["notices"] and compares nothing else,
 # which is exactly why the summary block and the HTML report were missing for so
 # long without a single red run. This one covers the rest.
-#
-# Six fields are normalised away and no more: four that differ between any two
-# runs (validatedAt, validationTimeSeconds, memoryUsageRecords, outputDirectory)
-# and two that differ from the jar on purpose (validatorVersion, gtfsInput). The
-# list lives in gtfs_validator.summary, not here, so it cannot be widened locally to
-# make a run pass. Widening it is a spec change.
 set -euo pipefail
 
 FEED="${1:?usage: diff_full_output_against_upstream.sh FEED.zip [JAR]}"
@@ -30,7 +24,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 PYTHONPATH="${PYTHONPATH:-src}" "$PYTHON" -m gtfs_validator.cli \
   -i "$FEED" -o "$WORK/ours" "${DATE_ARGS[@]}" || true
-java -jar "$JAR" -i "$FEED" -o "$WORK/theirs" "${DATE_ARGS[@]}" >/dev/null 2>&1 || true
+java -jar "$JAR" -i "$FEED" -o "$WORK/theirs" "${DATE_ARGS[@]}" -svu >/dev/null 2>&1 || true
 
 for side in ours theirs; do
   for name in report.json report.html; do

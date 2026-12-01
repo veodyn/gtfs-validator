@@ -23,9 +23,12 @@ def test_the_oracle_is_not_trivially_one_sided():
     assert len(ORACLE) > 25
 
 
+def test_surrounding_whitespace_is_rejected_since_commons_validator_1_11():
+    assert not is_valid_email(" someone@example.com")
+    assert not is_valid_email("someone@example.com ")
+
+
 def test_the_surprising_cases():
-    # Surrounding whitespace is trimmed by the top-level pattern, not rejected.
-    assert is_valid_email(" someone@example.com ")
     # A bare TLD is not a domain, and localhost has no TLD at all.
     assert not is_valid_email("someone@com")
     assert not is_valid_email("someone@localhost")
@@ -34,10 +37,13 @@ def test_the_surprising_cases():
 
 
 def test_java_whitespace_is_ascii_only():
-    # EMAIL_REGEX trims with \s, and the local-part charset excludes \s, both
-    # ASCII-only in Java. A non-breaking space is therefore an ordinary local-part
-    # character, and it is not trimmed from the end.
     assert is_valid_email("us\xa0er@example.com")
     assert not is_valid_email("someone@example.com\xa0")
-    assert is_valid_email("someone@example.com ")
     assert not is_valid_email("us er@example.com")
+
+
+def test_an_ipv6_literal_needs_its_prefix_and_a_valid_address():
+    assert is_valid_email("user@[IPv6:2001:db8::1]")
+    assert is_valid_email("user@[ipv6:::ffff:1.2.3.4]")
+    assert not is_valid_email("user@[::1]")
+    assert not is_valid_email("user@[IPv6:1:2:3:4:5:6:7:8:9]")
