@@ -227,6 +227,13 @@ IMPLEMENTED: set[str] = {
     "licenses_unknown_table_name",
     "duplicate_trips",
     "too_many_consecutive_stop_times_with_same_time",
+    "stops_too_close",
+    "stations_too_close",
+    "stop_too_close_to_non_parent_station",
+    "child_stop_far_from_parent_station",
+    "child_stop_too_far_from_parent_station",
+    "parent_station_missing_timezone",
+    "irrelevant_max_slope_set_for_pathway_mode",
 }
 
 
