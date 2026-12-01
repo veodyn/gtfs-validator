@@ -120,10 +120,9 @@ version other than its own.
 escape in a `locations.geojson` feature id, or a `csv_parsing_failed` whose
 `parsedContent` ends on half of an emoji because a read buffer split it. Java holds
 either as a valid string, but the v9.0.0 jar's `BufferedWriter` refuses to encode an
-unmappable lone surrogate. With the geojson id, its `report.json` and
-`system_errors.json` end at that character, with part of the last 8192-character
-buffer written again, and it exits 0. With the split emoji it writes no
-`report.json` at all. This project writes the whole report with the surrogate
+unmappable lone surrogate, so its `report.json` and `system_errors.json` end at that
+character, with part of the last 8192-character buffer written again, and it exits 0.
+This project writes the whole report with the surrogate
 escaped as Gson would (`\ud800`), so the file stays valid JSON. `report.html`
 matches the jar: the surrogate is the decimal reference `&#55296;`.
 
