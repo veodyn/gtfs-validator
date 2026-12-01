@@ -247,3 +247,35 @@ def test_the_raw_reader_is_reachable_from_the_package_root(tmp_path):
     assert "open_raw_view" in gtfs_validator.__all__
     with gtfs_validator.open_raw_view(make_untypeable_feed(tmp_path)) as raw:
         assert list(raw.rows("trips.txt"))
+
+
+def badly_quoted_stops(tmp_path):
+    path = tmp_path / "quotes.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(
+            "stops.txt",
+            "stop_id,stop_name,stop_lat,stop_lon\nS1,Main St,40.7,-74.0\n"
+            'S2,"Main "Street" Stop",40.71,-74.01\nS3,"Third" x,40.72,-74.02\n'
+            "S4,Fourth,40.73,-74.03\n",
+        )
+    return path
+
+
+def test_a_badly_quoted_field_costs_the_raw_view_no_rows(tmp_path):
+    with open_raw_view(badly_quoted_stops(tmp_path)) as raw:
+        rows = list(raw.rows("stops.txt"))
+    assert [row["stop_id"] for row in rows] == ["S1", "S2", "S3", "S4"]
+    assert [row["stop_name"] for row in rows[1:3]] == ['"Main "Street" Stop"', '"Third" x']
+
+
+def test_the_strict_path_fails_the_same_table(tmp_path):
+    with open_feed_view(badly_quoted_stops(tmp_path)) as loaded:
+        assert loaded.view.dependency_failed("stops.txt")
+
+
+def test_a_badly_quoted_header_cell_reads_as_its_literal_in_the_raw_view(tmp_path):
+    path = tmp_path / "header.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("stops.txt", 'stop_id,"stop_na"me\nS1,Main\n')
+    with open_raw_view(path) as raw:
+        assert next(iter(raw.rows("stops.txt")))['"stop_na"me'] == "Main"

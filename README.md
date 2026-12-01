@@ -90,9 +90,20 @@ algorithm, so it sometimes prints more digits than the shortest decimal that
 round-trips, where Python prints the shortest. Upstream is not wrong here, it is
 old, and this shrinks to nothing when the pin moves past JDK 19.
 
-**Two message strings.** `malformed_json` and `csv_parsing_failed` carry Java
-exception text on upstream's side that a Python implementation cannot reproduce
-verbatim. The codes, counts and every other context field match.
+**Two message strings.** `malformed_json` carries Java exception text on
+upstream's side that a Python implementation cannot reproduce verbatim.
+`csv_parsing_failed` reproduces univocity's message, settings dump included, except
+when the parser's reused field buffer holds a line break, left there by the failing
+field or by any earlier one: the jar then appends that buffer's stale contents,
+which this project does not reproduce. The
+codes, counts and every other context field match.
+
+**`invalid_line_ending` on a deflated table whose parse stopped early.** The jar
+reports only what its reader had pulled through, which for a deflated entry is a
+1,048,576-character buffer plus however far the last inflater read overshot. The
+overshoot depends on the compressed data; it measured between 7,926 and 8,124 bytes,
+and this project assumes 8,192. A first bad line ending inside that window, on a
+table that also failed to parse, is reported here and not by the jar.
 
 **Four things in the report and CLI.** `summary.validatorVersion` names this
 project rather than `9.0.0`. `summary.memoryUsageRecords` carries Python

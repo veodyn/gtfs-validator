@@ -73,7 +73,7 @@ def test_a_quoted_field_accumulates_across_lines():
 def test_the_notice_carries_the_context_the_jar_reports():
     with pytest.raises(ColumnTooLong) as raised:
         scan("a,b\n1,123456789\n")
-    context = raised.value.notice("stops.txt", 8).context
+    context = raised.value.notice("stops.txt").context
     assert sorted(context) == [
         "charIndex",
         "columnIndex",

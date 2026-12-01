@@ -203,6 +203,11 @@ class FeedContainer:
             return self._zf.open(self._entries.get(entry, entry))
         return (self.path / entry).open("rb")
 
+    def compress_type(self, name: str) -> int | None:
+        if self._zf is None:
+            return None
+        return self._entries[self.entry_name(name)].compress_type
+
     def size_of(self, name: str) -> int:
         entry = self.entry_name(name)
         if self._zf is not None:

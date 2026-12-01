@@ -10,14 +10,6 @@ The consequences are not confined to that one notice. A cell of a single space i
 bare and *present and empty* when quoted, so every rule asking whether a field was set inherits
 the difference, which cascaded into three other checks before it was fixed.
 
-This scanner answers the questions the reader cannot: per field, was it quoted, how many
-whitespace characters sat between its closing quote and the delimiter, and whether an unescaped
-quote reverted the field to literal content, which is univocity's default STOP_AT_DELIMITER
-handling (the whole raw field survives, opening quote included; see known-divergences entry 10).
-The values themselves otherwise still come from `csv.reader`, which stays the one authority on
-where a row ends: a quoted field may span lines, and reproducing that is the part worth not
-rewriting.
-
 One case is beyond repair here. univocity skips whitespace *before* an opening quote and then
 sees a quoted field, where `csv.reader` sees a literal one; `, "x" ,` therefore parses to
 different values on the two sides, and to a different field count when the quotes hold a comma.
@@ -34,36 +26,23 @@ from gtfs_validator.javatext import TRIM_CEILING, trim
 
 DELIMITER = ","
 QUOTE = '"'
-# A row ends at an unquoted line terminator. Both are at or below TRIM_CEILING, so the
-# whitespace skips have to exclude them explicitly or they would swallow the end of the row.
-ROW_END = "\r\n"
+ROW_END = "\n"
 
 
 class FieldQuoting(NamedTuple):
-    """One field's answer.
-
-    `trailing_outside` counts whitespace after the closing quote, which `csv.reader` appends to
-    the value and univocity discards. It is zero for an unquoted field, whose padding the caller
-    trims wholesale instead.
-
-    `value` is this scanner's own reading of the field, which the caller should prefer when
-    present. It is set in two cases where `csv.reader`'s reading does not match the jar: when
-    whitespace precedes the opening quote (univocity skips it and sees a quoted field, Python
-    hands back the quote characters as content) and when an unescaped quote reverts the field
-    to literal content. `reverted` distinguishes the second case, because the header row honours
-    only that one: a whitespace-preceded quoted header cell stays literal on the jar's side too.
-    """
-
     quoted: bool
     trailing_outside: int
     value: str | None = None
     reverted: bool = False
 
 
+def without_terminator(text: str) -> str:
+    return text[:-1].rstrip("\r") if text.endswith("\n") else text
+
+
 def field_quoting(text: str) -> list[FieldQuoting]:
-    """One entry per field in `text`, which is the raw source of a single row."""
-    if not text or text[0] in ROW_END:
-        # csv.reader yields no fields for a blank line, so there is nothing to line up with.
+    text = without_terminator(text)
+    if not text:
         return []
     fields: list[FieldQuoting] = []
     index = 0
@@ -81,17 +60,8 @@ def field_quoting(text: str) -> list[FieldQuoting]:
             if _all_whitespace(text, closed_at, index):
                 trailing = index - closed_at
                 if closed_at > start + 1 and text[start] != QUOTE:
-                    # The field did not begin with its quote, so csv.reader read the quotes
-                    # as content. This scanner's reading is the one that matches the jar.
                     value = content
             else:
-                # An unescaped quote: something other than padding follows the quote that
-                # would have closed the field. univocity's default STOP_AT_DELIMITER reverts
-                # the whole field to literal content, opening quote included: escape pairs
-                # before the unescaped quote are already collapsed, the rest rides along
-                # verbatim to the delimiter or row end, and the tail is trimmed like any
-                # unquoted field's. Measured on the `uq*` probes; see known-divergences
-                # entry 10 for the shapes where csv.reader disagrees about the row itself.
                 value = _rtrim(QUOTE + content + QUOTE + text[closed_at:index])
                 reverted = True
         else:
@@ -140,16 +110,10 @@ def _past_field(text: str, index: int) -> int:
 
 
 def _all_whitespace(text: str, start: int, stop: int) -> bool:
-    """Whether the gap between a closing quote and the delimiter is only padding.
-
-    Padding closes the field cleanly and is discarded; anything else means the quote did not
-    close the field at all and the whole field reverts to literal content.
-    """
     return all(text[i] <= TRIM_CEILING for i in range(start, stop))
 
 
 def _rtrim(value: str) -> str:
-    """Drop trailing whitespace, by the same rule `javatext.trim` uses on both ends."""
     end = len(value)
     while end > 0 and value[end - 1] <= TRIM_CEILING:
         end -= 1
@@ -213,16 +177,6 @@ def _resolved(value: str, field: FieldQuoting) -> str:
 
 
 def univocity_header_reverts(names: list[str], text: str) -> list[str]:
-    """Apply only the unescaped-quote revert to the header row's names.
-
-    The header honours the revert like any data row: a stops.txt header cell of `"stop_i"d`
-    draws `unknown_column` for the literal `"stop_i"d` and `missing_required_column` for
-    `stop_id` (probe `uq6`). It does *not* honour the whitespace-before-quote override: the jar
-    reports a header cell of ` "stop_name" ` as the unknown literal `"stop_name"` (probe `uq8`),
-    which is exactly what `csv.reader`'s raw name gives after `univocity_header`'s trim, so
-    those cells pass through untouched. Count misalignment falls back to the raw names, as
-    `univocity_values` does for data rows.
-    """
     if QUOTE not in text:
         return names
     quoting = field_quoting(text)

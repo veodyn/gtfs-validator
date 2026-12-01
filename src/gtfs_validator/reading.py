@@ -217,6 +217,7 @@ class RawView:
             filename,
             NoticeContainer(),
             stop_on_header_errors=False,
+            lenient_quotes=True,
         )
 
     def is_missing(self, filename: str) -> bool:
