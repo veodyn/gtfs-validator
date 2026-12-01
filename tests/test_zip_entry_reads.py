@@ -183,5 +183,36 @@ def test_a_geojson_entry_that_cannot_be_inflated_is_malformed_json(tmp_path):
     assert errors == []
     (malformed,) = [n for n in notices if n["code"] == "malformed_json"]
     assert malformed["sampleNotices"] == [
-        {"filename": "locations.geojson", "message": "java.util.zip.ZipException: invalid block type"}
+        {
+            "filename": "locations.geojson",
+            "message": "java.util.zip.ZipException: invalid block type",
+        }
     ]
+
+
+@pytest.mark.parametrize(
+    ("declared", "data", "method", "empty"),
+    [
+        pytest.param(b"", "stops", 8, False, id="declared-empty-deflated-rows"),
+        pytest.param(b"", "stops", 0, False, id="declared-empty-stored-rows"),
+        pytest.param("stops", b"", 8, True, id="declared-rows-deflated-nothing"),
+    ],
+)
+def test_empty_file_follows_the_data_not_the_declared_size(tmp_path, declared, data, method, empty):
+    stops = _members()["stops.txt"]
+    declared = stops if declared == "stops" else declared
+    data = stops if data == "stops" else data
+    payload = zlib.compress(data, 6, -zlib.MAX_WBITS) if method == 8 else data
+    feed = feed_with_payload(tmp_path / "feed.zip", "stops.txt", declared, payload, method)
+    notices, _ = _reports(_run(tmp_path, feed)[1])
+    assert ("empty_file" in {n["code"] for n in notices}) is empty
+
+
+def test_a_buffer_ending_on_the_delimiter_after_a_quoted_field_has_moved_column(tmp_path):
+    rows = [b"trip_id,arrival_time,departure_time,stop_id,stop_sequence\n" + b"\n" * 6]
+    rows += [b'T1,"08:00:00",08:00:00,"S, 1",%d\n' % (n + 1) for n in range(40000)]
+    body = b"".join(rows)
+    payload = deflate_failing_after(body, 1300000)
+    feed = feed_with_payload(tmp_path / "feed.zip", "stop_times.txt", body, payload)
+    sample = _parsing_failure(_run(tmp_path, feed)[1])
+    assert (sample["columnIndex"], sample["lineIndex"], sample["parsedContent"]) == (4, 29440, "")

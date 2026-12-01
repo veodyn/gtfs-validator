@@ -44,7 +44,12 @@ from gtfs_validator.parsefailure import (
     UnescapedQuote,
     unexpected_character_headline,
 )
-from gtfs_validator.univocityappender import AppenderArrays, plain_slow_field
+from gtfs_validator.univocityappender import (
+    AppenderArrays,
+    high_surrogate,
+    index_of_unit,
+    plain_slow_field,
+)
 
 DEFAULT_MAX_CHARS_PER_COLUMN = 4096
 UNLIMITED = -1
@@ -125,7 +130,7 @@ class ColumnCapScanner:
 
     def _plain_boundaries(self, line: str, boundaries: frozenset[int] | set[int]) -> None:
         for unit in sorted(boundaries):
-            slow = plain_slow_field(line, _index_of_unit(line, unit - self._offset))
+            slow = plain_slow_field(line, index_of_unit(line, unit - self._offset))
             if slow is not None:
                 self._appenders.write(*slow)
 
@@ -133,17 +138,27 @@ class ColumnCapScanner:
         partial = interrupted.partial
         self._examine(partial[:-1], self._boundaries_through(interrupted.units - 1))
         last = partial[-1:]
-        content = "".join(self._content) if self._holds_content(last) else ""
+        column = self._column_index
+        if self._closed_by_fast_path(last):
+            column += 1
+            content = ""
+        else:
+            content = "".join(self._content) if self._holds_content(last) else ""
         if last and self._offset + utf16_length(partial) == interrupted.units:
-            content += _high_surrogate(last)
+            content += high_surrogate(last)
         failure = interrupted.failure
         raise ReadFailure(
             interrupted.units,
-            self._column_index,
+            column,
             self._line_index,
             content,
-            self._appenders.snapshot(self._column_index, content),
+            self._appenders.snapshot(column, content),
             failure,
+        )
+
+    def _closed_by_fast_path(self, last: str) -> bool:
+        return (
+            self._state is _Field.QUOTE_SEEN and not self._slow and last in (_DELIMITER, _ROW_BREAK)
         )
 
     def _holds_content(self, last: str) -> bool:
@@ -272,24 +287,6 @@ class ColumnCapScanner:
         raise ColumnTooLong(
             offset + 1, self._column_index, self._line_index, "".join(self._content), self.cap
         )
-
-
-def _high_surrogate(character: str) -> str:
-    code = ord(character)
-    if code <= 0xFFFF:
-        return ""
-    return chr(0xD800 + ((code - 0x10000) >> 10))
-
-
-def _index_of_unit(line: str, unit: int) -> int:
-    if line.isascii():
-        return unit
-    units = 0
-    for index, character in enumerate(line):
-        units += utf16_length(character)
-        if units > unit:
-            return index
-    return len(line) - 1
 
 
 def truncate_header(header: list[str]) -> list[str]:

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from gtfs_validator.javatext import TRIM_CEILING
+from gtfs_validator.javatext import TRIM_CEILING, utf16_length
 
 EXPANDING_APPENDER_UNITS = 8192
 UNLIMITED = -1
@@ -40,11 +40,12 @@ class AppenderArrays:
         return list(array) if array is not None else ["\0"] * self._size
 
     def write(self, column: int, content: str) -> None:
-        array = self._array(column)
+        array = self._arrays.get(column)
+        if array is None:
+            array = self._arrays[column] = ["\0"] * self._size
         if len(content) > len(array):
             array.extend("\0" * (len(content) - len(array)))
         array[: len(content)] = content
-        self._arrays[column] = array
 
     def snapshot(self, column: int, live: str) -> str:
         array = self._array(column)
@@ -72,3 +73,21 @@ def plain_slow_field(line: str, index: int) -> tuple[int, str] | None:
     end = min((position for position in ends if position >= 0), default=len(line))
     content = line[start:end]
     return (line.count(_DELIMITER, 0, index), content) if content else None
+
+
+def high_surrogate(character: str) -> str:
+    code = ord(character)
+    if code <= 0xFFFF:
+        return ""
+    return chr(0xD800 + ((code - 0x10000) >> 10))
+
+
+def index_of_unit(line: str, unit: int) -> int:
+    if line.isascii():
+        return unit
+    units = 0
+    for index, character in enumerate(line):
+        units += utf16_length(character)
+        if units > unit:
+            return index
+    return len(line) - 1

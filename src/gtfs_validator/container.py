@@ -11,7 +11,8 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from gtfs_validator import javahash, schema
-from gtfs_validator.javaio import FileSource, JavaInputStream
+from gtfs_validator.error_ids import AppError
+from gtfs_validator.javaio import FileSource, JavaInputStream, JavaStreamError
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
 from gtfs_validator.zipentry import open_zip_entry
 
@@ -242,8 +243,17 @@ class FeedContainer:
         # here would raise. Measured on probe `macfeed`, whose six tables are all
         # unreadable: the jar reports csv_parsing_failed for each and no empty_file.
         for name in self.filenames:
-            if self.is_readable(name) and self.size_of(name) == 0:
+            if self.is_readable(name) and self.holds_no_bytes(name):
                 notices.add(Notice("empty_file", Severity.ERROR, {"filename": name}))
+
+    def holds_no_bytes(self, name: str) -> bool:
+        if self._zf is None:
+            return self.size_of(name) == 0
+        try:
+            with self.open_table(name) as stream:
+                return not stream.jread(1)
+        except (AppError, JavaStreamError):
+            return False
 
     def close(self) -> None:
         if self._zf is not None:
