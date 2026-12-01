@@ -22,20 +22,22 @@ TABLES = {
 
 
 def feature_text(identifier: str) -> str:
+    coordinates = json.dumps(RING)
     return (
         f'{{"id":"{identifier}","type":"Feature","properties":{{}},'
-        f'"geometry":{{"type":"Polygon","coordinates":{json.dumps(RING)}}}}}'
+        f'"geometry":{{"type":"Polygon","coordinates":{coordinates}}}}}'
     )
 
 
 def run_feed(tmp_path, *features: str):
     feed = tmp_path / "feed.zip"
+    body = ",".join(features)
     with zipfile.ZipFile(feed, "w") as archive:
-        for name, body in TABLES.items():
-            archive.writestr(name, body)
+        for name, text in TABLES.items():
+            archive.writestr(name, text)
         archive.writestr(
             "locations.geojson",
-            '{{"type":"FeatureCollection","features":[{}]}}'.format(",".join(features)),
+            f'{{"type":"FeatureCollection","features":[{body}]}}',
         )
     out = tmp_path / "out"
     code = main(["-i", str(feed), "-o", str(out), "-d", "2026-06-01"])
@@ -46,21 +48,23 @@ def test_a_lone_surrogate_feature_id_loads_without_a_system_error(tmp_path):
     code, out = run_feed(tmp_path, feature_text(r"A\ud800B"))
     assert code == 0
     assert json.loads((out / "system_errors.json").read_text()) == {"notices": []}
-    assert b"locations.geojson" not in (out / "system_errors.json").read_bytes()
 
 
-def test_a_lone_low_surrogate_in_a_geometry_type_loads_without_a_system_error(tmp_path):
+def test_a_lone_surrogate_in_a_geometry_type_loads_without_a_system_error(tmp_path):
     code, out = run_feed(tmp_path, feature_text(r"A\udc00B").replace("Polygon", r"Poly\ud800gon"))
     assert code == 0
     assert json.loads((out / "system_errors.json").read_text()) == {"notices": []}
 
 
-def test_a_surrogate_id_reaching_a_notice_truncates_report_json_where_the_jar_does(tmp_path):
+def test_a_surrogate_id_reaching_a_notice_leaves_report_json_complete_and_escaped(tmp_path):
     code, out = run_feed(tmp_path, feature_text(r"A\ud800B"), feature_text(r"A\ud800B"))
     assert code == 0
     raw = (out / "report.json").read_bytes()
-    assert raw.endswith(b'"sampleNotices":[{"featureId":"A')
-    assert b"\xef\xbf\xbd" not in raw
+    assert b'"featureId":"A\\ud800B"' in raw
+    report = json.loads(raw)
+    duplicate = next(n for n in report["notices"] if n["code"] == "duplicate_geo_json_key")
+    assert duplicate["sampleNotices"][0]["featureId"] == "A\ud800B"
+    assert json.loads((out / "system_errors.json").read_bytes()) == {"notices": []}
 
 
 def test_a_surrogate_id_reaching_a_notice_is_a_numeric_reference_in_report_html(tmp_path):
@@ -77,20 +81,19 @@ def test_a_valid_pair_is_written_whole(tmp_path):
     assert "A\U0001f600B".encode() in (out / "report.html").read_bytes()
 
 
-def test_dumps_json_keeps_a_lone_surrogate():
-    assert dumps_json({"x": "a\ud800b"}) == '{"x":"a\ud800b"}'
+def test_dumps_json_escapes_a_lone_surrogate_as_gson_does():
+    assert dumps_json({"x": "a\ud800b\udc00"}) == '{"x":"a\\ud800b\\udc00"}'
+    assert dumps_json({"x": "a\ud800b"}, html_safe=False) == '{"x":"a\\ud800b"}'
 
 
-def test_write_text_stops_before_the_first_lone_surrogate(tmp_path):
+def test_dumps_json_leaves_a_pair_whole():
+    assert dumps_json({"x": "\U0001f600"}) == '{"x":"\U0001f600"}'
+
+
+def test_write_text_writes_escaped_surrogate_text_in_full(tmp_path):
     path = tmp_path / "r.json"
-    write_text('{"x":"a\ud800b","y":1}', path)
-    assert path.read_bytes() == b'{"x":"a'
-
-
-def test_write_text_leaves_text_without_a_lone_surrogate_whole(tmp_path):
-    path = tmp_path / "r.json"
-    write_text('{"x":"\U0001f600"}', path)
-    assert path.read_bytes() == '{"x":"\U0001f600"}'.encode()
+    write_text(dumps_json({"x": "a\ud800b", "y": 1}), path)
+    assert json.loads(path.read_bytes()) == {"x": "a\ud800b", "y": 1}
 
 
 def test_esc_writes_a_lone_surrogate_as_its_decimal_reference():
@@ -99,27 +102,3 @@ def test_esc_writes_a_lone_surrogate_as_its_decimal_reference():
 
 def test_esc_leaves_a_pair_alone():
     assert esc("a\U0001f600b") == "a\U0001f600b"
-
-
-def test_a_surrogate_in_the_first_full_buffer_is_written_twice(tmp_path):
-    path = tmp_path / "r.json"
-    write_text("x" * 100 + "\ud800" + "y" * 9000, path)
-    assert path.read_bytes() == b"x" * 200
-
-
-def test_a_surrogate_in_a_later_full_buffer_repeats_only_that_buffers_prefix(tmp_path):
-    path = tmp_path / "r.json"
-    write_text("x" * 8200 + "\ud800" + "y" * 9000, path)
-    assert path.read_bytes() == b"x" * 8208
-
-
-def test_a_surrogate_in_the_final_partial_buffer_is_written_once(tmp_path):
-    path = tmp_path / "r.json"
-    write_text("x" * 9000 + "\ud800" + "y" * 10, path)
-    assert path.read_bytes() == b"x" * 9000
-
-
-def test_buffers_are_counted_in_utf16_units_not_code_points(tmp_path):
-    path = tmp_path / "r.json"
-    write_text("\U0001f600" * 4100 + "\ud800" + "y" * 9000, path)
-    assert path.read_bytes() == "\U0001f600".encode() * (4100 + 4)

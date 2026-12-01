@@ -32,9 +32,8 @@ import json
 from functools import cache
 from pathlib import Path
 
-from gtfs_validator.javawriter import LONE_SURROGATE
 from gtfs_validator.notices import NoticeContainer, Severity
-from gtfs_validator.report import _defined, dumps_json
+from gtfs_validator.report import LONE_SURROGATE, _defined, dumps_json
 from gtfs_validator.summary import FeedFacts, RunConfig
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -78,7 +77,7 @@ def field_value(value: object) -> str:
     as `&quot;feed_info.txt&quot;`. So the value is serialised before escaping,
     not formatted for a human.
     """
-    return esc(dumps_json(value, html_safe=False))
+    return esc(dumps_json(value, html_safe=False, escape_surrogates=False))
 
 
 def _comment(code: str, field: str) -> str:

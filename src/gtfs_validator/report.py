@@ -13,7 +13,6 @@ from decimal import Decimal
 from pathlib import Path
 
 from .javatext import double_string
-from .javawriter import buffered_utf8
 from .notices import NoticeContainer
 
 JAVA_PLAIN_NOTATION_FLOOR = 1e-3
@@ -55,6 +54,8 @@ def build_system_errors(container: NoticeContainer) -> dict:
     return {"notices": _entries(container)}
 
 
+LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+GSON_LONE_SURROGATES = {code: f"\\u{code:04x}" for code in range(0xD800, 0xE000)}
 GSON_ALWAYS_ESCAPED = str.maketrans({"\u2028": "\\u2028", "\u2029": "\\u2029"})
 GSON_HTML_SAFE_ESCAPED = str.maketrans(
     {
@@ -69,7 +70,13 @@ GSON_HTML_SAFE_ESCAPED = str.maketrans(
 )
 
 
-def dumps_json(payload: object, *, pretty: bool = False, html_safe: bool = True) -> str:
+def dumps_json(
+    payload: object,
+    *,
+    pretty: bool = False,
+    html_safe: bool = True,
+    escape_surrogates: bool = True,
+) -> str:
     """Serialise a report the way Gson does, compact unless `-p` was given.
 
     Two things here are byte-level parity rather than taste, both measured
@@ -100,13 +107,16 @@ def dumps_json(payload: object, *, pretty: bool = False, html_safe: bool = True)
         ensure_ascii=False,
         allow_nan=False,
     )
-    text = text.translate(GSON_HTML_SAFE_ESCAPED if html_safe else GSON_ALWAYS_ESCAPED)
+    table = GSON_HTML_SAFE_ESCAPED if html_safe else GSON_ALWAYS_ESCAPED
+    text = text.translate(table)
+    if escape_surrogates:
+        text = text.translate(GSON_LONE_SURROGATES)
     return re.sub(f'"{_DECIMAL_MARK}([^"]*){_DECIMAL_MARK}"', r"\1", text)
 
 
 def write_text(text: str, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(buffered_utf8(text))
+    path.write_text(text, encoding="utf-8")
 
 
 def write_json(payload: dict, path: Path) -> None:

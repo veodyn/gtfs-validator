@@ -75,24 +75,22 @@ listed by surface:
   fails.
 - A lone surrogate escape (`\ud800`) in `locations.geojson` is a valid Java
   String, so the jar loads the file. What it writes differs by file, measured on
-  the v9.0.0 jar (`tools/diff_unparseable_report_against_upstream.sh`):
+  the v9.0.0 jar:
   - `report.json` and `system_errors.json` go through
     `Files.newBufferedWriter`, whose UTF-8 encoder reports an unmappable
     character. Gson stops mid-document, the exception is logged, and the file is
-    cut at the first lone surrogate with exit 0. The 8192-character
-    `BufferedWriter` replays the buffer that held the failure, so the bytes of
-    that buffer before the surrogate appear twice when the failure came from a
-    full buffer and once when it came from the final partial buffer at close.
-    Buffers count UTF-16 units, so an astral character counts two. Reproduced
-    byte for byte on probes with the surrogate in buffer 0, buffer 1, and the
-    final buffer, with and without astral characters before it.
+    cut at the first lone surrogate with exit 0, with part of the last 8192-char
+    buffer written again. This is a deliberate difference (README): we write the
+    whole report with the surrogate escaped as `\ud800`.
   - `report.html` goes through `FileWriter`, whose encoder replaces, but
     Thymeleaf has already escaped the surrogate to `&#55296;` (decimal
     code point), so the page is complete.
   - A feature `id` or geometry `type` carrying one loads, is compared in memory,
     and never matches a CSV id, since CSV decoding cannot yield a lone
     surrogate. Ours stores it with each lone surrogate spelled as U+FFFE and four
-    hex digits.
+    hex digits. `surrogatepass` bytes bind as a BLOB and read back as `bytes`,
+    which `duplicate_geography_id` hashes and prints as `str`, so the in-band
+    spelling stays.
   - A surrogate in a `properties` key or value is never read and changes nothing.
 
 Upstream files that only refactored, with no output change, were read and
