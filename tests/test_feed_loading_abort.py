@@ -42,10 +42,51 @@ def _feed(tmp_path, member: str, *, method: int | None = None, flag: int | None 
     return feed
 
 
+LZMA_METHOD = 14
 UNOPENABLE = [
     pytest.param({"method": AES_ENCRYPTED_METHOD}, id="unsupported-method"),
+    pytest.param({"method": LZMA_METHOD}, id="lzma-which-commons-compress-cannot-open"),
     pytest.param({"flag": ENCRYPTED_FLAG}, id="encrypted"),
 ]
+
+
+def _lzma_feed(tmp_path):
+    feed = tmp_path / "feed.zip"
+    with zipfile.ZipFile(feed, "w") as archive:
+        for name, text in CLEAN_FEED.items():
+            method = zipfile.ZIP_LZMA if name == "stops.txt" else zipfile.ZIP_DEFLATED
+            archive.writestr(name, text, compress_type=method)
+    return feed
+
+
+def test_a_real_lzma_member_stops_the_run_although_python_could_read_it(tmp_path):
+    out = tmp_path / "out"
+    assert main(["-i", str(_lzma_feed(tmp_path)), "-o", str(out)]) == 255
+    assert not out.exists()
+
+
+def _corrupt_local_header(tmp_path, offset_in_header: int, replacement: bytes):
+    feed = tmp_path / "feed.zip"
+    with zipfile.ZipFile(feed, "w") as archive:
+        for name, text in CLEAN_FEED.items():
+            archive.writestr(name, text)
+    raw = bytearray(feed.read_bytes())
+    with zipfile.ZipFile(feed) as archive:
+        start = archive.getinfo("stops.txt").header_offset + offset_in_header
+    raw[start : start + len(replacement)] = replacement
+    feed.write_bytes(bytes(raw))
+    return feed
+
+
+@pytest.mark.parametrize(
+    ("offset_in_header", "replacement"),
+    [pytest.param(0, b"PK\x07\x07", id="bad-magic"), pytest.param(30, b"stopz", id="bad-name")],
+)
+def test_a_damaged_local_header_still_writes_reports(tmp_path, offset_in_header, replacement):
+    feed = _corrupt_local_header(tmp_path, offset_in_header, replacement)
+    out = tmp_path / "out"
+    assert main(["-i", str(feed), "-o", str(out)]) == 0
+    assert (out / "report.json").exists()
 
 
 @pytest.mark.parametrize("damage", UNOPENABLE)

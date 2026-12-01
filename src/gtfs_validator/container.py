@@ -14,6 +14,7 @@ from typing import IO
 from gtfs_validator import javahash, schema
 from gtfs_validator.error_ids import AppError, ErrorIds
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
+from gtfs_validator.zipmethods import commons_compress_can_open
 
 # Upstream's engine emits missing_required_file only for tables annotated
 # @Required, which is these four. stops.txt and feed_info.txt are
@@ -204,14 +205,16 @@ class FeedContainer:
 
     def open_table(self, name: str) -> IO[bytes]:
         entry = self.entry_name(name)
-        try:
-            if self._zf is not None:
-                return self._zf.open(self._entries.get(entry, entry))
+        if self._zf is None:
             return (self.path / entry).open("rb")
-        except Exception as exc:
+        info = self._entries.get(entry)
+        if info is not None and not commons_compress_can_open(info):
             raise AppError(
-                ErrorIds.FEED_MEMBER_UNOPENABLE, str(exc), {"filename": name}
-            ) from exc
+                ErrorIds.FEED_MEMBER_UNOPENABLE,
+                f"Unsupported compression method {info.compress_type} or encryption",
+                {"filename": name},
+            )
+        return self._zf.open(info if info is not None else entry)
 
     def size_of(self, name: str) -> int:
         entry = self.entry_name(name)
