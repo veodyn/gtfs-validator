@@ -211,7 +211,6 @@ IMPLEMENTED: set[str] = {
     "block_trips_with_overlapping_stop_times",
     # OverlappingPickupDropOffZoneValidator, whose zone test is JTS's `overlaps`.
     "overlapping_zone_and_pickup_drop_off_window",
-    # TripHeadsignValidator, which stops at the first circular trip. Upstream's bug, ported.
     "trip_headsign_matches_intermediate_stop",
     # PathwayReachableLocationValidator, two breadth-first searches over the pathway graph.
     "pathway_unreachable_location",
@@ -226,6 +225,8 @@ IMPLEMENTED: set[str] = {
     "invalid_license_spdx_id",
     "deprecated_license_spdx_id",
     "licenses_unknown_table_name",
+    "duplicate_trips",
+    "too_many_consecutive_stop_times_with_same_time",
 }
 
 

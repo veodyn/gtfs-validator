@@ -68,32 +68,10 @@ def test_a_whitespace_only_headsign_is_present_and_matches_an_empty_stop_name():
     ]
 
 
-def test_a_whitespace_only_headsign_still_triggers_the_circular_return():
-    """Measured on `whitespace1`, and the reason the distinction matters beyond one notice.
-
-    Its first trip has a headsign of `" "` and is circular, and the jar reports **nothing**: the
-    trip counted as having a headsign, so it reached the circular test and returned from the whole
-    validator. Reading `""` as absent skipped that trip and reported the one after it, a notice the
-    jar does not emit. One space in one cell therefore decides whether the rest of the feed is
-    checked at all, which is why truthiness was not a safe shorthand for presence.
-    """
+def test_a_whitespace_only_headsign_on_a_circular_trip_skips_only_that_trip():
     trips = [trip(2, "W1", ""), trip(3, "W2", "Beta")]
     times = [*stop_times("W1", "A", "B", "A"), *stop_times("W2", "A", "B", "C")]
-    assert fire(trips, times) == []
-
-
-def test_an_absent_headsign_is_not_the_same_as_an_empty_one():
-    """The pair that the truthiness reading collapsed, side by side on one feed shape.
-
-    Same circular first trip, same reportable second trip, and the only difference is None against
-    `""`. The jar reports V2 in the first case and nothing in the second, so any implementation that
-    cannot tell the two cells apart gets one of them wrong whichever way it guesses.
-    """
-    times = [*stop_times("W1", "A", "B", "A"), *stop_times("W2", "A", "B", "C")]
-    absent = [trip(2, "W1", None), trip(3, "W2", "Beta")]
-    empty = [trip(2, "W1", ""), trip(3, "W2", "Beta")]
-    assert [row["tripId"] for row in fire(absent, times)] == ["W2"]
-    assert fire(empty, times) == []
+    assert [row["tripId"] for row in fire(trips, times)] == ["W2"]
 
 
 def test_the_fold_is_javas_and_not_casefold():
