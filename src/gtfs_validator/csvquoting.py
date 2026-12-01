@@ -33,6 +33,7 @@ class FieldQuoting(NamedTuple):
     quoted: bool
     trailing_outside: int
     value: str | None = None
+    reverted: bool = False
 
 
 def without_terminator(text: str) -> str:
@@ -52,15 +53,20 @@ def field_quoting(text: str) -> list[FieldQuoting]:
         quoted = index < end and text[index] == QUOTE
         value = None
         trailing = 0
+        reverted = False
         if quoted:
             closed_at, content = _past_quoted_field(text, index + 1)
             index = _past_field(text, closed_at)
-            trailing = index - closed_at
-            if closed_at > start + 1 and text[start] != QUOTE:
-                value = content
+            if _all_whitespace(text, closed_at, index):
+                trailing = index - closed_at
+                if closed_at > start + 1 and text[start] != QUOTE:
+                    value = content
+            else:
+                value = _rtrim(QUOTE + content + QUOTE + text[closed_at:index])
+                reverted = True
         else:
             index = _past_field(text, index)
-        fields.append(FieldQuoting(quoted, trailing, value))
+        fields.append(FieldQuoting(quoted, trailing, value, reverted))
         if index >= end or text[index] in ROW_END:
             return fields
         index += 1
@@ -101,6 +107,17 @@ def _past_field(text: str, index: int) -> int:
     while index < end and text[index] != DELIMITER and text[index] not in ROW_END:
         index += 1
     return index
+
+
+def _all_whitespace(text: str, start: int, stop: int) -> bool:
+    return all(text[i] <= TRIM_CEILING for i in range(start, stop))
+
+
+def _rtrim(value: str) -> str:
+    end = len(value)
+    while end > 0 and value[end - 1] <= TRIM_CEILING:
+        end -= 1
+    return value[:end]
 
 
 class RowText:
@@ -157,6 +174,18 @@ def _resolved(value: str, field: FieldQuoting) -> str:
     if field.value is not None:
         return field.value
     return value[: len(value) - field.trailing_outside] if field.trailing_outside else value
+
+
+def univocity_header_reverts(names: list[str], text: str) -> list[str]:
+    if QUOTE not in text:
+        return names
+    quoting = field_quoting(text)
+    if len(quoting) != len(names):
+        return names
+    return [
+        field.value if field.reverted and field.value is not None else name
+        for name, field in zip(names, quoting, strict=True)
+    ]
 
 
 def univocity_header(names: list[str]) -> list[str]:

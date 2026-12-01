@@ -63,8 +63,11 @@ _IN_QUOTES = (_Field.QUOTED, _Field.QUOTE_SEEN)
 
 
 class ColumnCapScanner:
-    def __init__(self, cap: int = DEFAULT_MAX_CHARS_PER_COLUMN) -> None:
+    def __init__(
+        self, cap: int = DEFAULT_MAX_CHARS_PER_COLUMN, lenient_quotes: bool = False
+    ) -> None:
         self.cap = cap
+        self.lenient_quotes = lenient_quotes
         self._offset = 0
         self._line_index = 0
         self._state = _Field.START
@@ -135,13 +138,7 @@ class ColumnCapScanner:
         elif character <= TRIM_CEILING:
             self._state = _Field.AFTER_CLOSE
         else:
-            raise UnescapedQuote(
-                offset + 1,
-                self._column_index,
-                self._line_index,
-                "".join(self._content),
-                UNESCAPED_QUOTE_HEADLINE,
-            )
+            self._fail_on_stray_quote(character, offset, UNESCAPED_QUOTE_HEADLINE)
 
     def _after_close(self, character: str, offset: int) -> None:
         if character == _DELIMITER:
@@ -149,13 +146,16 @@ class ColumnCapScanner:
         elif character == _ROW_BREAK:
             self._end_row()
         elif character > TRIM_CEILING:
-            raise UnescapedQuote(
-                offset + 1,
-                self._column_index,
-                self._line_index,
-                "".join(self._content),
-                unexpected_character_headline(character),
-            )
+            self._fail_on_stray_quote(character, offset, unexpected_character_headline(character))
+
+    def _fail_on_stray_quote(self, character: str, offset: int, headline: str) -> None:
+        if self.lenient_quotes:
+            self._state = _Field.BARE
+            self._take(character, offset)
+            return
+        raise UnescapedQuote(
+            offset + 1, self._column_index, self._line_index, "".join(self._content), headline
+        )
 
     def _start_field(self) -> None:
         self._state = _Field.START

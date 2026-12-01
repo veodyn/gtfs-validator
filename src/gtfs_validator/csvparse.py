@@ -17,7 +17,12 @@ from gtfs_validator.columncap import (
     truncate_header,
 )
 from gtfs_validator.csvheader import check_header
-from gtfs_validator.csvquoting import RowText, univocity_header, univocity_values
+from gtfs_validator.csvquoting import (
+    RowText,
+    univocity_header,
+    univocity_header_reverts,
+    univocity_values,
+)
 from gtfs_validator.javatext import trim, utf16_length
 from gtfs_validator.lineendings import (
     InspectedStream,
@@ -92,6 +97,7 @@ def _fetched_one_ahead(
     stop: _ParseStop,
     header: list[str],
     cap: int,
+    one_ahead: bool,
 ) -> Iterator[Record]:
     pending: Record | None = None
     records_before = 0
@@ -112,6 +118,9 @@ def _fetched_one_ahead(
         if not _is_skipped_line(following[1]):
             records_before += 1
         pending = following
+        if not one_ahead:
+            yield pending
+            pending = None
 
 
 def parse_table(
@@ -124,6 +133,7 @@ def parse_table(
     load: TableLoad | None = None,
     max_chars_per_column: int = DEFAULT_MAX_CHARS_PER_COLUMN,
     stop_on_header_errors: bool = True,
+    lenient_quotes: bool = False,
 ) -> Iterator[Row]:
     """Stream one table's rows as text, reporting header and row-shape problems.
 
@@ -149,6 +159,7 @@ def parse_table(
                 known_columns,
                 max_chars_per_column,
                 stop_on_header_errors,
+                lenient_quotes,
             )
         finally:
             finding = _line_ending_finding(feed, filename, stream, stop)
@@ -177,9 +188,11 @@ def _parsed_rows(
     known_columns: Iterable[str],
     max_chars_per_column: int,
     stop_on_header_errors: bool,
+    lenient_quotes: bool,
 ) -> Iterator[Row]:
     text = io.TextIOWrapper(stream, encoding="utf-8-sig", errors="replace", newline="\n")
-    source = RowText(ColumnCapScanner(max_chars_per_column).scan(text))
+    scanner = ColumnCapScanner(max_chars_per_column, lenient_quotes)
+    source = RowText(scanner.scan(text))
     records = _records(csv.reader(_with_bare_carriage_returns_shielded(source)), source)
     line_number = 0
     header_units = 0
@@ -198,7 +211,7 @@ def _parsed_rows(
         load.fail(TableStatus.UNPARSABLE_ROWS)
         stop.units = failure.char_index
         return
-    header = univocity_header(truncate_header(raw_header))
+    header = univocity_header(truncate_header(univocity_header_reverts(raw_header, header_text)))
 
     load.columns = frozenset(header)
     header_notices = NoticeContainer()
@@ -218,7 +231,14 @@ def _parsed_rows(
         return
 
     for raw_values, row_text in _fetched_one_ahead(
-        records, filename, notices, load, stop, header, max_chars_per_column
+        records,
+        filename,
+        notices,
+        load,
+        stop,
+        header,
+        max_chars_per_column,
+        one_ahead=not lenient_quotes,
     ):
         line_number += _lines_in(row_text)
         row_number = line_number
