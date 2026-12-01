@@ -14,10 +14,6 @@ from typing import IO
 from gtfs_validator import javahash, schema
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
 
-# Upstream's engine emits missing_required_file only for tables annotated
-# @Required, which is these four. stops.txt and feed_info.txt are
-# @ConditionallyRequired at table level, and two rule-layer validators decide
-# them instead: see _check_conditional_files.
 REQUIRED_FILES = schema.REQUIRED_FILES
 RECOMMENDED_FILES = schema.RECOMMENDED_FILES
 # locations.geojson is a GTFS input upstream recognises
@@ -233,7 +229,6 @@ class FeedContainer:
         # inside its walk over getFilenames(); see root_files.
         for name in self.unknown_files:
             notices.add(Notice("unknown_file", Severity.INFO, {"filename": name}))
-        self._check_conditional_files(present, notices)
         # Only files that matched a descriptor: upstream emits empty_file from
         # CsvFileLoader, which never runs on an entry it has no table for.
         # Measured on probe `unknown_empty`, a zero-byte notes.txt: the jar reports
@@ -244,31 +239,6 @@ class FeedContainer:
         for name in self.filenames:
             if self.is_readable(name) and self.size_of(name) == 0:
                 notices.add(Notice("empty_file", Severity.ERROR, {"filename": name}))
-
-    def _check_conditional_files(self, present: set[str], notices: NoticeContainer) -> None:
-        """The two upstream FileValidators whose condition is the file listing.
-
-        MissingStopsFileValidator wants stops.txt only when locations.geojson is
-        also absent, and MissingFeedInfoValidator escalates feed_info.txt from
-        recommended to required when translations.txt is present. Approximating
-        both with static sets reported a spurious missing_required_file on a
-        geojson-only feed and the wrong severity on a translated one.
-        """
-        if "stops.txt" not in present and GEOJSON_FILE not in self.entry_of:
-            notices.add(Notice("missing_required_file", Severity.ERROR, {"filename": "stops.txt"}))
-        if "feed_info.txt" not in present:
-            if "translations.txt" in present:
-                notices.add(
-                    Notice("missing_required_file", Severity.ERROR, {"filename": "feed_info.txt"})
-                )
-            else:
-                notices.add(
-                    Notice(
-                        "missing_recommended_file",
-                        Severity.WARNING,
-                        {"filename": "feed_info.txt"},
-                    )
-                )
 
     def close(self) -> None:
         if self._zf is not None:
