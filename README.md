@@ -78,12 +78,14 @@ silently change what your pipeline does.
 Everything here was measured against the pinned jar and kept on purpose. Anything
 *not* on this list is a bug worth reporting.
 
-**Floating point, in the last digit only.** Distances and coordinates that pass
-through S2 geometry can differ in their final digit, because one ulp of `sin`
+**Floating point, in the trailing digits.** Distances and coordinates that pass
+through S2 geometry can differ in their trailing digits, because one ulp of `sin`
 inside S2's `toPoint` gets amplified by cancellation. Notice codes and counts are
-identical; only a context value's last digit moves. Worst case measured for a
+identical; only context values move. On probe feeds the worst case measured for a
 latitude is 2.8e-14 degrees, and it affects 52.9% of transfer-sized pairs for the
-`S2Point` overload. This is the one difference you are likely to see on a real
+`S2Point` overload. On the 60 real feeds in `tools/real_corpus.json` the largest
+differences were 1.8e-9 m in a stop-to-shape distance and 3e-13 degrees in a
+matched location. This is the one difference you are likely to see on a real
 feed.
 
 **Number formatting, on a handful of values.** JDK 17 predates the shortest-repr
