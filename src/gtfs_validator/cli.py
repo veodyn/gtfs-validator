@@ -23,7 +23,8 @@ from pathlib import Path
 
 from gtfs_validator import cliargs, fetch, htmlreport
 from gtfs_validator.cliargs import EXIT_OK, EXIT_RUNNER, EXIT_USAGE, UsageError
-from gtfs_validator.loading import _system_error
+from gtfs_validator.error_ids import AppError
+from gtfs_validator.loading import _system_error, is_aborted_loading
 from gtfs_validator.notices import NoticeContainer
 from gtfs_validator.pipeline import run_validation
 from gtfs_validator.report import build_report, build_system_errors, dumps_json, write_text
@@ -207,16 +208,23 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory(prefix="gtfs-validator-fetch-") as work:
         source = _source(args, system_errors, work)
         if source is not None:
-            facts, opened = run_validation(
-                Path(source),
-                notices,
-                system_errors,
-                cliargs.country_code(args.country_code) if args.country_code else "",
-                validation_date,
-                max(1, args.threads),
-                register,
-                tracker,
-            )
+            try:
+                facts, opened = run_validation(
+                    Path(source),
+                    notices,
+                    system_errors,
+                    cliargs.country_code(args.country_code) if args.country_code else "",
+                    validation_date,
+                    max(1, args.threads),
+                    register,
+                    tracker,
+                )
+            except AppError as exc:
+                if not is_aborted_loading(exc):
+                    raise
+                tracker.stop()
+                print(f"gtfs-validator: Validation stopped: {exc}", file=sys.stderr)
+                return EXIT_RUNNER
 
     validation_time_seconds = time.monotonic() - started if opened else None
     performance = tracker.stop()

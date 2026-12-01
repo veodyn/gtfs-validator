@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import IO
 
 from gtfs_validator import javahash, schema
+from gtfs_validator.error_ids import AppError, ErrorIds
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
 
 # Upstream's engine emits missing_required_file only for tables annotated
@@ -203,9 +204,14 @@ class FeedContainer:
 
     def open_table(self, name: str) -> IO[bytes]:
         entry = self.entry_name(name)
-        if self._zf is not None:
-            return self._zf.open(self._entries.get(entry, entry))
-        return (self.path / entry).open("rb")
+        try:
+            if self._zf is not None:
+                return self._zf.open(self._entries.get(entry, entry))
+            return (self.path / entry).open("rb")
+        except Exception as exc:
+            raise AppError(
+                ErrorIds.FEED_MEMBER_UNOPENABLE, str(exc), {"filename": name}
+            ) from exc
 
     def size_of(self, name: str) -> int:
         entry = self.entry_name(name)

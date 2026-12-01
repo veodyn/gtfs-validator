@@ -13,7 +13,7 @@ from pathlib import Path
 from gtfs_validator.container import open_feed
 from gtfs_validator.context import Context
 from gtfs_validator.indexing import check_indexes
-from gtfs_validator.loading import _system_error
+from gtfs_validator.loading import _system_error, is_aborted_loading
 from gtfs_validator.notices import NoticeContainer
 from gtfs_validator.reading import load_tables
 from gtfs_validator.rules.feedview import FeedView
@@ -128,7 +128,9 @@ def run_validation(
             tracker.lap(PHASE_FEED_METADATA)
             if register is not None:
                 register.register("load_and_validate")
-    except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+    except Exception as exc:
+        if is_aborted_loading(exc):
+            raise
         _system_error(system_errors, str(path), exc)
     finally:
         feed.close()

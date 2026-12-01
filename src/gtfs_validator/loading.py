@@ -15,7 +15,7 @@ from collections.abc import Iterator
 
 from gtfs_validator.container import GEOJSON_FILE
 from gtfs_validator.csvparse import parse_table
-from gtfs_validator.error_ids import AppError, CarriedFailure
+from gtfs_validator.error_ids import AppError, CarriedFailure, ErrorIds
 from gtfs_validator.geojson import UnreadableGeoJson
 from gtfs_validator.geojson import parse as parse_geojson
 from gtfs_validator.geojson.constants import FEATURE_SCHEMA
@@ -56,6 +56,22 @@ def _system_error(system_errors: NoticeContainer, filename: str, exc: Exception)
             },
         )
     )
+
+
+def is_unopenable_member(exc: Exception) -> bool:
+    if isinstance(exc, CarriedFailure):
+        return exc.message.startswith(f"[{ErrorIds.FEED_MEMBER_UNOPENABLE}]")
+    return isinstance(exc, AppError) and exc.id is ErrorIds.FEED_MEMBER_UNOPENABLE
+
+
+def abort_loading(failed: list[str]) -> AppError:
+    return AppError(
+        ErrorIds.FEED_LOADING_ABORTED, f"Could not load {', '.join(failed)}", {"files": failed}
+    )
+
+
+def is_aborted_loading(exc: Exception) -> bool:
+    return isinstance(exc, AppError) and exc.id is ErrorIds.FEED_LOADING_ABORTED
 
 
 def _required_columns(schema: TableSchema) -> tuple[str, ...]:
