@@ -19,10 +19,6 @@ Measured: a stop time with none of the three reports `stop_id`.
 This is the mirror of the stop-id branch above, which *skips* those types, and having only that half
 was a gap for several cohorts. Found by a probe built for a different rule, which reported four
 notices we did not.
-
-**TranslationFieldAndReferenceValidator.** Names `record_id` or `record_sub_id` when the parent
-table's key columns call for one the row does not carry, so a translation of stop_times.txt
-without a `record_sub_id` is reported while one of stops.txt is not.
 """
 
 from __future__ import annotations

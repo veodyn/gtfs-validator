@@ -193,6 +193,30 @@ def test_a_value_present_in_any_row_is_known():
     assert fire(UNKNOWN_FIELD_VALUE, probe_tables(rows)) == []
 
 
+def test_an_empty_field_value_matches_any_parent_row_whose_getter_returns_empty():
+    tables = probe_tables(
+        [
+            ("stops", "stop_desc", "fr", None, None, ""),
+            ("stops", "stop_name", "de", None, None, ""),
+            ("stops", "stop_code", "es", None, None, ""),
+            ("stops", "stop_id", "it", None, None, ""),
+        ]
+    )
+    tables["stops.txt"] = [
+        {"_row_number": 2, "stop_id": "A", "stop_name": "Stop A", "stop_code": "ca"},
+        {"_row_number": 3, "stop_id": "B", "stop_name": "Stop B", "stop_code": ""},
+    ]
+    assert fire(UNKNOWN_FIELD_VALUE, tables) == [
+        unknown_value(3, "stops", "stop_name", ""),
+        unknown_value(5, "stops", "stop_id", ""),
+    ]
+
+
+def test_an_empty_field_value_against_a_header_only_parent_is_unknown():
+    tables = probe_tables([("levels", "level_name", "fr", None, None, "")])
+    assert fire(UNKNOWN_FIELD_VALUE, tables) == [unknown_value(2, "levels", "level_name", "")]
+
+
 def test_a_failed_table_anywhere_silences_both_new_codes():
     for code in (UNKNOWN_FIELD_NAME, UNKNOWN_FIELD_VALUE):
         assert fire(code, unindexable=frozenset({"stops.txt"})) == []
