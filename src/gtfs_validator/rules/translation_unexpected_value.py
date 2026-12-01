@@ -19,7 +19,7 @@ from collections.abc import Iterator
 
 from gtfs_validator.context import Context
 from gtfs_validator.notices import Notice, Severity
-from gtfs_validator.rules._shared import translations
+from gtfs_validator.rules._shared import translation_routes, translations
 from gtfs_validator.rules.registry import file_rule
 
 CODE = "translation_unexpected_value"
@@ -39,10 +39,7 @@ def _notice(row: dict, field: str) -> Notice:
 
 @file_rule(code=CODE, severity=Severity.ERROR)
 def check(feed, ctx: Context) -> Iterator[Notice]:
-    rows = translations.rows_of(feed)
-    if translations.first_pass_failed(rows):
-        return
-    for row in rows:
+    for row in translations.rows_of(feed):
         # `hasFieldValue()` then `hasRecordId()`/`hasRecordSubId()`, all presence: an empty
         # field_value still takes this branch, and an empty id is still an unexpected value,
         # reported with the empty string. Measured on `tr2`.
@@ -51,11 +48,9 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
                 if row.get(field) is not None:
                     yield _notice(row, field)
             continue
-        parent = translations.parent_filename(row)
-        keys = translations.key_columns(parent)
-        if keys is None or feed.is_missing(parent):
-            # An unknown parent is its own notice, and its key columns are unknowable.
+        if not translation_routes.reaches_record_checks(feed, row):
             continue
+        keys = translations.key_columns(translations.parent_filename(row))
         # Short-circuiting `||`, as in missing_required_field: a wrong record_id stops the
         # row before record_sub_id is examined.
         for field, expected in translations.presence_checks(keys):

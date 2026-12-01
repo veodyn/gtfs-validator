@@ -105,13 +105,14 @@ def test_the_input_ceiling_is_measured_in_utf16_units():
     assert is_possible_phone_number("\U0001f984" * 119 + number, "US")
 
 
+def test_an_empty_or_malformed_phone_context_makes_the_number_impossible():
+    assert not is_possible_phone_number("tel:202-555-0173;phone-context=!!!", "US")
+    assert not is_possible_phone_number("tel:202-555-0173;phone-context=", "US")
+    assert not is_possible_phone_number("tel:202-555-0173;phone-context=+", "US")
+
+
 def test_rfc3966_parameters_are_stripped_before_the_viability_check():
-    # buildNationalNumberForParsing runs first, so a "tel:" URI's parameters never
-    # reach the viability pattern. A phone-context holding a calling code joins
-    # the number; a domain one is dropped. Measured: this build has no
-    # phone-context validity check, so an absurd context is ignored, not fatal.
     assert is_possible_phone_number("tel:202-555-0173;phone-context=example.com", "US")
-    assert is_possible_phone_number("tel:202-555-0173;phone-context=!!!", "US")
     assert is_possible_phone_number("tel:202-555-0173;isub=12345", "US")
     assert is_possible_phone_number("202-555-0173;phone-context=example.com", "US")
     # A context carrying "+1" is prepended, so this parses through calling code 1.

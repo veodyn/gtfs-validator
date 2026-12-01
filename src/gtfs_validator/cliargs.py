@@ -69,6 +69,33 @@ def check(args) -> None:
         raise UsageError("Cannot use --stdout with --output_base. Use one or the other.")
     if args.output_base is None and not args.stdout:
         raise UsageError("Must provide either --output_base or --stdout")
+    for raw in header_values(args.http_header):
+        if raw.find(":") <= 0:
+            raise UsageError(f"Invalid --http_header value (expected 'Name: Value'): {raw}")
+
+
+JAVA_TRIMMED = "".join(chr(code) for code in range(0x21))
+
+
+def _split_like_java(value: str) -> list[str]:
+    if "," not in value:
+        return [value]
+    parts = value.split(",")
+    while parts and parts[-1] == "":
+        parts.pop()
+    return parts
+
+
+def header_values(flags: list[str]) -> list[str]:
+    return [part for flag in flags for part in _split_like_java(flag)]
+
+
+def http_headers(flags: list[str]) -> dict[str, str]:
+    headers: dict[str, str] = {}
+    for raw in header_values(flags):
+        name, _, value = raw.partition(":")
+        headers[name.strip(JAVA_TRIMMED)] = value.strip(JAVA_TRIMMED)
+    return headers
 
 
 def country_code(value: str | None) -> str:

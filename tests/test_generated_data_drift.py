@@ -40,13 +40,7 @@ LANGUAGES = _data("display_languages.json")
 
 
 def test_the_schema_carries_every_notice_upstream_declares() -> None:
-    """181, not 176.
-
-    The 176 in the docs counts notice *classes*; this file is keyed by code and
-    carries five more, so a test asserting 176 here would be asserting the wrong
-    number confidently. Pinned at what the pinned jar exports.
-    """
-    assert len(SCHEMA) == 181
+    assert len(SCHEMA) == 200
 
 
 def test_every_implemented_code_has_a_schema_entry() -> None:
@@ -79,7 +73,7 @@ def test_the_optional_fields_are_absent_exactly_where_they_were() -> None:
     """
     without_description = sum(1 for entry in SCHEMA.values() if "description" not in entry)
     without_references = sum(1 for entry in SCHEMA.values() if "references" not in entry)
-    assert (without_description, without_references) == (57, 29)
+    assert (without_description, without_references) == (59, 29)
 
 
 @pytest.mark.parametrize(
@@ -104,7 +98,7 @@ def test_the_descriptions_name_how_they_were_produced() -> None:
     """`_meta` is the provenance, and it is the field that tells a future reader
     which jar and which renderer produced the text below it.
     """
-    assert DESCRIPTIONS["_meta"]["source"] == "gtfs-validator 8.0.1"
+    assert DESCRIPTIONS["_meta"]["source"] == "gtfs-validator 9.0.0"
     assert "flexmark" in DESCRIPTIONS["_meta"]["method"]
 
 

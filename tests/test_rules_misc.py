@@ -327,65 +327,6 @@ def test_a_named_medium_is_not_reported():
     assert fire_file("missing_recommended_field", {"fare_media.txt": [row]}) == []
 
 
-def transfer(row_number, transfer_type, from_stop=None, to_stop=None):
-    return {
-        "_row_number": row_number,
-        "transfer_type": transfer_type,
-        "from_stop_id": from_stop,
-        "to_stop_id": to_stop,
-    }
-
-
-def test_a_transfer_missing_both_stop_ids_reports_both():
-    # Measured on nullkeyfeed: two rows of transfer_type 0 with both ids blank draw
-    # four notices. Both fields are ConditionallyRequired upstream, so the engine
-    # emits nothing for them and this validator is the only source.
-    tables = {"transfers.txt": [transfer(2, 0), transfer(3, 0)]}
-    assert [
-        (n.context["csvRowNumber"], n.context["fieldName"])
-        for n in fire_file("missing_required_field", tables)
-    ] == [
-        (2, "from_stop_id"),
-        (2, "to_stop_id"),
-        (3, "from_stop_id"),
-        (3, "to_stop_id"),
-    ]
-
-
-def test_an_in_seat_transfer_needs_the_trip_ids_instead_of_the_stop_ids():
-    """Types 4 and 5 imply their stops from the trips, and therefore *require* the trips.
-
-    This test used to assert that such a transfer draws nothing at all, which was true of the
-    stop-id branch alone and false of the jar: it reports both trip ids as missing. The gap survived
-    several cohorts and was found by a probe built for a different rule.
-    """
-    for transfer_type in (4, 5):
-        tables = {"transfers.txt": [transfer(2, transfer_type)]}
-        got = fire_file("missing_required_field", tables)
-        assert [(n.context["csvRowNumber"], n.context["fieldName"]) for n in got] == [
-            (2, "from_trip_id"),
-            (2, "to_trip_id"),
-        ], transfer_type
-    # Supplying both trips satisfies it, and the stop ids are still not wanted.
-    complete = {
-        "transfers.txt": [
-            dict(transfer(2, 4), from_trip_id="T1", to_trip_id="T2"),
-        ]
-    }
-    assert fire_file("missing_required_field", complete) == []
-
-
-def test_a_transfer_without_a_type_is_skipped_entirely():
-    # hasTransferType, so a blank type is skipped rather than read as 0.
-    tables = {"transfers.txt": [transfer(2, None)]}
-    assert fire_file("missing_required_field", tables) == []
-
-
-def test_a_complete_transfer_draws_nothing():
-    tables = {"transfers.txt": [transfer(2, 0, "S1", "S2")]}
-    assert fire_file("missing_required_field", tables) == []
-
-
 def shape_point(shape_id, row_number):
     return {"shape_id": shape_id, "_row_number": row_number}
 

@@ -41,29 +41,16 @@ def grouping():
 
 
 def test_groups_come_out_in_the_order_the_multimap_was_populated():
-    """A group takes the position of its *earliest* member in the trip-id multimap's order.
-
-    Upstream builds the fingerprint multimap while walking the trip-id map, so a group is
-    inserted when its first member is reached, and `long_multimap_order` needs its keys in that
-    order because within a bucket the order is insertion.
-
-    This is pinned because the rows no longer arrive in that order. `stop_times.txt` is
-    streamed one trip at a time in whatever order the store finds cheapest, so the fingerprints
-    are collected in the wrong order and have to be put back. Handing them over as collected
-    puts T0 first here instead of T6, and moves nothing else. Ten trips is the smallest feed of
-    this shape where the two disagree at all, which is why the streaming rewrite matched the jar
-    on all three travel-speed probes and 297 of 298 probe feeds before this was noticed.
-    """
     assert grouping() == [
         ["T6"],
         ["T0"],
+        ["T1"],
         ["TL"],
+        ["T4"],
         ["T5"],
         ["TK2", "TK1"],
-        ["T3"],
-        ["T1"],
-        ["T4"],
         ["T2"],
+        ["T3"],
     ]
 
 

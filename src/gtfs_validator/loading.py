@@ -15,7 +15,7 @@ from collections.abc import Iterator
 
 from gtfs_validator.container import GEOJSON_FILE
 from gtfs_validator.csvparse import parse_table
-from gtfs_validator.error_ids import AppError, CarriedFailure
+from gtfs_validator.error_ids import AppError, CarriedFailure, ErrorIds
 from gtfs_validator.geojson import UnreadableGeoJson
 from gtfs_validator.geojson import parse as parse_geojson
 from gtfs_validator.geojson.constants import FEATURE_SCHEMA
@@ -56,6 +56,22 @@ def _system_error(system_errors: NoticeContainer, filename: str, exc: Exception)
             },
         )
     )
+
+
+def is_unopenable_member(exc: Exception) -> bool:
+    if isinstance(exc, CarriedFailure):
+        return exc.message.startswith(f"[{ErrorIds.FEED_MEMBER_UNOPENABLE}]")
+    return isinstance(exc, AppError) and exc.id is ErrorIds.FEED_MEMBER_UNOPENABLE
+
+
+def abort_loading(failed: list[str]) -> AppError:
+    return AppError(
+        ErrorIds.FEED_LOADING_ABORTED, f"Could not load {', '.join(failed)}", {"files": failed}
+    )
+
+
+def is_aborted_loading(exc: Exception) -> bool:
+    return isinstance(exc, AppError) and exc.id is ErrorIds.FEED_LOADING_ABORTED
 
 
 def _required_columns(schema: TableSchema) -> tuple[str, ...]:
@@ -103,20 +119,10 @@ def _typed_rows(
 RECOMMENDED_COLUMNS: dict[str, tuple[str, ...]] = {}
 
 
+NULL_ENTRY_STREAM_MESSAGE = 'Cannot invoke "java.io.InputStream.read()" because "this.in" is null'
+
+
 def _unreadable_table(filename: str, notices: NoticeContainer) -> TableLoad:
-    """What upstream reports for a table it listed but cannot open.
-
-    Only a mac-wrapped zip reaches this. `GtfsZipFileInput` takes the wrapper
-    folder out of the names it lists but not out of the names it reads, so
-    `getFile` asks the archive for an entry it does not hold, Commons Compress
-    answers with a null stream, univocity raises on it, and `CsvFileLoader` catches
-    that as a parse failure and returns a container with INVALID_HEADERS.
-
-    The context is measured off probe `macfeed` rather than reasoned about.
-    `message` is "origin", the name of the null argument in univocity's own check,
-    and the three indices are what a TextParsingException carries when it fails
-    before reading a character.
-    """
     notices.add(
         Notice(
             "csv_parsing_failed",
@@ -126,7 +132,7 @@ def _unreadable_table(filename: str, notices: NoticeContainer) -> TableLoad:
                 "charIndex": 0,
                 "columnIndex": -1,
                 "lineIndex": -1,
-                "message": "origin",
+                "message": NULL_ENTRY_STREAM_MESSAGE,
                 "parsedContent": "",
             },
         )
@@ -158,10 +164,22 @@ def _load_table(
         load=load,
         max_chars_per_column=schema.max_chars_per_column,
     )
-    # Rows that produced an ERROR are excluded from the store, matching
-    # CsvFileLoader: they are not indexed and their entity validators do not run.
-    store.insert_rows(schema, _typed_rows(schema, rows, notices, country_code, load))
+    stored = _CountedRows(_typed_rows(schema, rows, notices, country_code, load))
+    store.insert_rows(schema, stored)
+    if stored.count == 0 and load.is_indexable and schema.presence is Presence.REQUIRED:
+        notices.add(Notice("empty_required_file", Severity.ERROR, {"filename": schema.filename}))
     return load
+
+
+class _CountedRows:
+    def __init__(self, rows: Iterator[dict]) -> None:
+        self._rows = rows
+        self.count = 0
+
+    def __iter__(self) -> Iterator[dict]:
+        for row in self._rows:
+            self.count += 1
+            yield row
 
 
 def _load_geojson(feed: object, notices: NoticeContainer, store: FeedStore) -> TableLoad:

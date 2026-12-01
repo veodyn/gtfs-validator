@@ -141,18 +141,16 @@ def extract_country_code(full: str) -> tuple[int, str]:
     return 0, ""
 
 
-def build_national_number_for_parsing(value: str) -> str:
-    """buildNationalNumberForParsing, which runs before the viability check.
+def _is_phone_context_valid(context: str) -> bool:
+    if not context:
+        return False
+    return bool(
+        pattern("RFC3966_GLOBAL_NUMBER_DIGITS_PATTERN").fullmatch(context)
+        or pattern("RFC3966_DOMAINNAME_PATTERN").fullmatch(context)
+    )
 
-    An RFC 3966 "tel:" URI carries its parameters after the number, and parse()
-    strips them here rather than letting extractPossibleNumber trip over them.
-    Only a phone-context that is itself a number prefix is kept; a domain one is
-    dropped. Measured against the jar: this build has no phone-context validity
-    check at all, so "phone-context=!!!" is simply ignored rather than fatal.
 
-    The isdn-subaddress is cut from whichever branch produced the number, which
-    is why ";isub=" works without a "tel:" prefix or a phone-context.
-    """
+def build_national_number_for_parsing(value: str) -> str | None:
     marker = constant("RFC3966_PHONE_CONTEXT")
     index = value.find(marker)
     if index == -1:
@@ -161,8 +159,8 @@ def build_national_number_for_parsing(value: str) -> str:
         start = index + len(marker)
         end = value.find(";", start)
         context = "" if start >= len(value) else (value[start:end] if end != -1 else value[start:])
-        # A context holding a country calling code becomes part of the number; a
-        # domain is ignored.
+        if not _is_phone_context_valid(context):
+            return None
         national = context if context[:1] == "+" else ""
         prefix = constant("RFC3966_PREFIX")
         prefix_index = value.find(prefix)

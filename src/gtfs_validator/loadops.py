@@ -1,20 +1,3 @@
-"""The op-stream a parallel load worker records, and its replay.
-
-The sequential loader interleaves capped `add` calls with `merge` calls that
-deliberately bypass the caps (csvparse's header notices), and a review measured
-the difference at exactly one notice past the per-type cap. Replaying the ops,
-rather than the retained notices, reproduces both behaviours in the main
-process; the caps are global running state, so they are recomputed only there.
-
-Worker memory is bounded twice over: the recording container retains no
-notices of its own (the base bookkeeping stays exact with `max_total` zero),
-and an `add` the worker can already prove unretainable (its local count passed
-the per-type cap, and local counts never exceed the parent's at replay time)
-aggregates into one mutable ``["counts", key, severity, n]`` op per key rather
-than one op per notice. The count bookkeeping is commutative, so the
-aggregate's position in the stream cannot change the report.
-"""
-
 from __future__ import annotations
 
 import sys
@@ -28,21 +11,17 @@ class _RecordingContainer(NoticeContainer):
     """A worker-side container that records the loader's op stream for replay."""
 
     def __init__(self, destination_caps: tuple[int, int]) -> None:
-        super().__init__(0, _UNCAPPED, _UNCAPPED)
+        super().__init__(_UNCAPPED, 0, _UNCAPPED)
         self.ops: list[tuple | list] = []
-        self._cap_total, self._cap_per_type = destination_caps
-        self._sim_total = 0
-        self._sim_counts: dict[str, int] = {}
+        _, self._cap_per_type = destination_caps
+        self._adds_recorded: dict[str, int] = {}
         self._count_refs: dict[str, list] = {}
 
     def add(self, notice) -> None:
         super().add(notice)
         key = notice.mapping_key
-        count = self._sim_counts.get(key, 0) + 1
-        self._sim_counts[key] = count
-        if self._sim_total >= self._cap_total or count > self._cap_per_type:
-            # Mutable on purpose: the split loader's tagged wrapper copies the
-            # reference, so increments reach both lists.
+        recorded = self._adds_recorded.get(key, 0)
+        if recorded >= self._cap_per_type:
             ref = self._count_refs.get(key)
             if ref is not None:
                 ref[3] += 1
@@ -51,7 +30,7 @@ class _RecordingContainer(NoticeContainer):
                 self._count_refs[key] = ref
                 self.ops.append(ref)
         else:
-            self._sim_total += 1
+            self._adds_recorded[key] = recorded + 1
             self.ops.append(("add", notice))
 
     def merge(self, other) -> None:

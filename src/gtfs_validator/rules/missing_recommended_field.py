@@ -29,6 +29,7 @@ from gtfs_validator.notices import Notice, Severity
 from gtfs_validator.rules._shared.agency_consistency import FILENAME as AGENCY_FILE
 from gtfs_validator.rules._shared.agency_consistency import agencies
 from gtfs_validator.rules._shared.conditional_agency_id import AGENCY_ID, rows_missing_agency_id
+from gtfs_validator.rules._shared.pathway_modes import PATHWAYS, missing_recommended_fields
 from gtfs_validator.rules.registry import file_rule
 
 CODE = "missing_recommended_field"
@@ -57,6 +58,10 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
         # `!entity.hasFareMediaName()`, so an empty name counts as named.
         if row.get("fare_media_type") in NAMED_TYPES and row.get("fare_media_name") is None:
             yield _notice(FARE_MEDIA_FILE, row["_row_number"], "fare_media_name")
+
+    for row in feed.entity_rows(PATHWAYS):
+        for field in missing_recommended_fields(row):
+            yield _notice(PATHWAYS, row["_row_number"], field)
 
     rows = agencies(feed)
     # `!agency.hasAgencyId()` again, the recommended half of the same condition.

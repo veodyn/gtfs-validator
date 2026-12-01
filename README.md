@@ -45,15 +45,15 @@ badge above. It runs weekly and on any change to `src/` or `tools/`, so unlike t
 | Notice codes | 173 of upstream's 176. The other three are deprecated classes upstream never constructs. |
 | `report.json` | Identical, including the `summary` block and the order of keys inside it. |
 | `report.html` | Byte-identical. |
-| CLI flags | All 13, plus `--fail-on-error`, which upstream has no equivalent for. |
+| CLI flags | All 17, `--help` included, plus `--fail-on-error`, which upstream has no equivalent for. |
 | Exit codes | Identical, including the surprising ones. |
 
-Two fields differ on purpose. `summary.validatorVersion` reports this project's
+Three fields differ on purpose. `summary.validatorVersion` reports this project's
 own version rather than `9.0.0`, because the field names the validator that ran
 and an archived report should say which of the two produced it. And
-`summary.memoryUsageRecords` carries Python measurements under Java's field
-names, because the JVM heap concepts they are named for have no CPython
-equivalent. The full list is below.
+`summary.memoryUsageRecords` and `summary.performanceMetrics` carry Python
+measurements under Java's field names, because the JVM heap and thread concepts
+they are named for have no CPython equivalent. The full list is below.
 
 ### Exit codes are worth reading twice
 
@@ -65,7 +65,8 @@ They are upstream's, and they are not what most people guess:
 | Feed carries ERROR notices | 0 |
 | Archive opened, then a table failed to parse | 0, with the failure in `system_errors.json` |
 | Archive could not be opened at all | 255 |
-| Bad combination of flags | 1 |
+| Archive opened, but a file in it could not be (an unsupported compression method, an encrypted entry) | 255, and no reports are written at all |
+| Bad combination of flags, or an `--http_header` with no name | 1 |
 
 A feed full of errors exits 0 because the report is the output, and a nonzero
 status means the tool itself failed. If you want the other behaviour, pass
@@ -90,18 +91,35 @@ algorithm, so it sometimes prints more digits than the shortest decimal that
 round-trips, where Python prints the shortest. Upstream is not wrong here, it is
 old, and this shrinks to nothing when the pin moves past JDK 19.
 
-**Two message strings.** `malformed_json` and `csv_parsing_failed` carry Java
-exception text on upstream's side that a Python implementation cannot reproduce
-verbatim. The codes, counts and every other context field match.
+**Two message strings.** `malformed_json` carries Java exception text on
+upstream's side that a Python implementation cannot reproduce verbatim.
+`csv_parsing_failed` reproduces univocity's message, settings dump included, except
+when the parser's reused field buffer holds a line break, left there by the failing
+field or by any earlier one: the jar then appends that buffer's stale contents,
+which this project does not reproduce. The
+codes, counts and every other context field match.
 
-**Four things in the report and CLI.** `summary.validatorVersion` names this
-project rather than `9.0.0`. `summary.memoryUsageRecords` carries Python
-measurements under Java's field names, since the JVM heap concepts they are named
-for have no CPython equivalent. `feedInfo["Feed Language"]` is always English,
-where upstream's answer depends on the host JVM's locale, because a report should
-not change with the machine that produced it. And `--url` without
-`--storage_directory` streams the download to a temporary file rather than into
-memory, which keeps a several-hundred-megabyte feed off the heap.
+**`invalid_line_ending` on a deflated table whose parse stopped early.** The jar
+reports only what its reader had pulled through, which for a deflated entry is a
+1,048,576-character buffer plus however far the last inflater read overshot. The
+overshoot depends on the compressed data; it measured between 7,926 and 8,124 bytes,
+and this project assumes 8,192. A first bad line ending inside that window, on a
+table that also failed to parse, is reported here and not by the jar.
+
+**Five things in the report and CLI.** `summary.validatorVersion` names this
+project rather than `9.0.0`. `summary.memoryUsageRecords` and
+`summary.performanceMetrics` carry Python measurements under Java's field names,
+since the JVM heap concepts they are named for have no CPython equivalent;
+`performanceMetrics` leaves out `allocatedBytes`, `peakHeapAfterGcBytes` and
+`liveHeapAfterPhaseBytes`, which have nothing to measure here.
+`feedInfo["Feed Language"]` is always English, where upstream's answer depends on
+the host JVM's locale, because a report should not change with the machine that
+produced it. `--url` without `--storage_directory` streams the download to a
+temporary file rather than into memory, which keeps a several-hundred-megabyte
+feed off the heap. And this project never asks gtfs-validator.mobilitydata.org
+for the latest release, so report.html never carries the jar's "A new version
+is available" banner, which the jar prints whenever that endpoint names a
+version other than its own.
 
 **One known defect, not a difference.** A `shape_dist_traveled` of `NaN` draws
 `number_out_of_range` here and nothing from upstream, because Java's

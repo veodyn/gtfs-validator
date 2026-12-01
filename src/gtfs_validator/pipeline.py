@@ -10,10 +10,11 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+from gtfs_validator.conditional_files import check_conditional_files
 from gtfs_validator.container import open_feed
 from gtfs_validator.context import Context
 from gtfs_validator.indexing import check_indexes
-from gtfs_validator.loading import _system_error
+from gtfs_validator.loading import _system_error, is_aborted_loading
 from gtfs_validator.notices import NoticeContainer
 from gtfs_validator.reading import load_tables
 from gtfs_validator.rules.feedview import FeedView
@@ -21,6 +22,12 @@ from gtfs_validator.rules.runner import run_rules
 from gtfs_validator.schema import load_schemas
 from gtfs_validator.store import FeedStore
 from gtfs_validator.summary import FeedFacts, Register, feed_facts
+from gtfs_validator.summary.performance import (
+    PHASE_FEED_METADATA,
+    PHASE_LOAD_TABLES,
+    PHASE_MULTI_FILE_VALIDATORS,
+    PerformanceTracker,
+)
 from gtfs_validator.table_status import TableLoad
 
 
@@ -32,6 +39,7 @@ def run_validation(
     validation_date: date | None = None,
     threads: int = 1,
     register: Register | None = None,
+    tracker: PerformanceTracker | None = None,
 ) -> tuple[FeedFacts | None, bool]:
     """Validate one feed. Returns the summary's feed half and whether the archive opened.
 
@@ -45,11 +53,27 @@ def run_validation(
     truncated archive is a runtime failure, and upstream still writes both
     reports for it rather than dying with a traceback.
     """
+    if tracker is None:
+        own_tracker = PerformanceTracker.begin()
+        try:
+            return run_validation(
+                path,
+                notices,
+                system_errors,
+                country_code,
+                validation_date,
+                threads,
+                register,
+                own_tracker,
+            )
+        finally:
+            own_tracker.stop()
     try:
         feed = open_feed(path)
     except Exception as exc:  # noqa: BLE001 - reported, not swallowed
         _system_error(system_errors, str(path), exc)
         return (None, False)
+    tracker.input_ready()
 
     schemas = load_schemas()
     facts: FeedFacts | None = None
@@ -69,6 +93,7 @@ def run_validation(
                 feed, path, schemas, store, notices, system_errors, country_code, threads
             )
             check_indexes(store, schemas, notices, loads)
+            tracker.lap(PHASE_LOAD_TABLES)
             if register is not None:
                 register.register("load_tables")
             # date.today is the default only. Upstream's DateForValidation is
@@ -86,7 +111,9 @@ def run_validation(
             # tables it was handed. Canonical names, so a feed spelling a table
             # Agency.txt reaches the rules as agency.txt.
             present = frozenset(feed.entry_of)
+            check_conditional_files(FeedView(store, loads, present), notices)
             _run(store, work, notices, ctx, loads, present, system_errors, threads)
+            tracker.lap(PHASE_MULTI_FILE_VALIDATORS)
             if register is not None:
                 register.register("run_rules")
             # The summary reads the tables, so it happens before the store closes
@@ -100,9 +127,12 @@ def run_validation(
             # the archive spells it even though its notices say agency.txt.
             listing = frozenset(feed.root_files)
             facts = feed_facts(FeedView(store, loads, present), listing)
+            tracker.lap(PHASE_FEED_METADATA)
             if register is not None:
                 register.register("load_and_validate")
-    except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+    except Exception as exc:
+        if is_aborted_loading(exc):
+            raise
         _system_error(system_errors, str(path), exc)
     finally:
         feed.close()

@@ -24,7 +24,7 @@ def test_missing_required_file_fires_for_each_absent_table(tmp_path):
     missing = {
         n.context["filename"] for n in all_notices(notices) if n.code == "missing_required_file"
     }
-    assert missing == {"stops.txt", "routes.txt", "trips.txt", "stop_times.txt"}
+    assert missing == {"routes.txt", "trips.txt", "stop_times.txt"}
 
 
 def test_unknown_file_covers_non_table_entries(tmp_path):
@@ -97,46 +97,12 @@ def _reported(notices, code):
     return {n.context["filename"] for n in all_notices(notices) if n.code == code}
 
 
-def test_stops_is_not_required_when_locations_geojson_is_present(tmp_path):
-    # MissingStopsFileValidator wants both absent before it reports. Measured:
-    # the jar says nothing about stops.txt for a feed carrying locations.geojson.
-    feed = open_feed(make_zip(tmp_path, {"agency.txt": "x\n", "locations.geojson": '{"type":"X"}'}))
-    notices = NoticeContainer()
-    feed.walk(notices)
-    assert "stops.txt" not in _reported(notices, "missing_required_file")
-
-
-def test_stops_is_required_when_neither_is_present(tmp_path):
-    feed = open_feed(make_zip(tmp_path, {"agency.txt": "x\n"}))
-    notices = NoticeContainer()
-    feed.walk(notices)
-    assert "stops.txt" in _reported(notices, "missing_required_file")
-
-
-def test_feed_info_is_required_when_translations_is_present(tmp_path):
-    # MissingFeedInfoValidator escalates rather than skipping. Measured: the jar
-    # reports missing_required_file, not missing_recommended_file.
+def test_the_walk_leaves_the_conditionally_required_files_to_the_validators(tmp_path):
     feed = open_feed(make_zip(tmp_path, {"agency.txt": "x\n", "translations.txt": "y\n"}))
     notices = NoticeContainer()
     feed.walk(notices)
-    assert "feed_info.txt" in _reported(notices, "missing_required_file")
+    assert _reported(notices, "missing_required_file").isdisjoint({"stops.txt", "feed_info.txt"})
     assert "feed_info.txt" not in _reported(notices, "missing_recommended_file")
-
-
-def test_feed_info_is_only_recommended_without_translations(tmp_path):
-    feed = open_feed(make_zip(tmp_path, {"agency.txt": "x\n"}))
-    notices = NoticeContainer()
-    feed.walk(notices)
-    assert "feed_info.txt" in _reported(notices, "missing_recommended_file")
-    assert "feed_info.txt" not in _reported(notices, "missing_required_file")
-
-
-def test_a_present_feed_info_draws_neither_notice(tmp_path):
-    feed = open_feed(make_zip(tmp_path, {"agency.txt": "x\n", "feed_info.txt": "y\n"}))
-    notices = NoticeContainer()
-    feed.walk(notices)
-    assert "feed_info.txt" not in _reported(notices, "missing_recommended_file")
-    assert "feed_info.txt" not in _reported(notices, "missing_required_file")
 
 
 def test_locations_geojson_is_a_known_file(tmp_path):
@@ -225,16 +191,13 @@ def test_missing_required_files_come_out_in_upstream_hashmap_order(tmp_path):
     `HashMap<String, GtfsFileDescriptor>` keyed by filename, so the order is Java's bucket order at
     the capacity 32 descriptors give it, which is 64. Alphabetical order puts agency first and is
     what this code did until the real-feed corpus showed the difference.
-
-    stops.txt is not in that loop at all: upstream reports it from `MissingStopsFileValidator`, which
-    runs after the loader, which is why it trails the four.
     """
     feed = open_feed(make_zip(tmp_path, {"calendar.txt": "service_id\nS1\n"}))
     notices = NoticeContainer()
     feed.walk(notices)
     missing = [n.context["filename"] for n in all_notices(notices)
                if n.code == "missing_required_file"]
-    assert missing == ["stop_times.txt", "agency.txt", "routes.txt", "trips.txt", "stops.txt"]
+    assert missing == ["stop_times.txt", "agency.txt", "routes.txt", "trips.txt"]
 
 
 def test_unknown_files_come_out_in_archive_order(tmp_path):

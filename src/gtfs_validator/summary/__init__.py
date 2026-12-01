@@ -40,13 +40,14 @@ __all__ = [
 # Adding the summary made `report.json` non-reproducible for the first time, so
 # every byte comparison in the tree has to know this set. It is here rather than
 # in each harness so there is one definition to keep honest.
-RUN_DEPENDENT = ("validatedAt", "validationTimeSeconds", "memoryUsageRecords", "outputDirectory")
+RUN_DEPENDENT = (
+    "validatedAt",
+    "validationTimeSeconds",
+    "memoryUsageRecords",
+    "performanceMetrics",
+    "outputDirectory",
+)
 
-# Also differ from the jar, deliberately and permanently. `validatorVersion`
-# names the validator that ran, and gtfs-validator does not claim to be 8.0.1;
-# `gtfsInput` is an absolute path, so it differs whenever the two sides are not
-# handed the identical string. A sixth entry in either tuple is a spec change,
-# not a convenience: see 2026-07-29-cli-parity-design.md.
 IMPLEMENTATION_DEPENDENT = ("validatorVersion", "gtfsInput")
 
 
@@ -122,6 +123,7 @@ def build_summary(
     facts: FeedFacts | None,
     validation_time_seconds: float | None,
     register: Register | None = None,
+    performance: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """The summary object, ready to serialise.
 
@@ -147,6 +149,7 @@ def build_summary(
         payload["files"] = facts.files
         payload["validationTimeSeconds"] = validation_time_seconds
         payload["memoryUsageRecords"] = register.as_list() if register else None
+        payload["performanceMetrics"] = performance
         payload["counts"] = facts.counts
         payload["gtfsFeatures"] = facts.gtfs_features
     return _drop_nulls(payload)

@@ -103,6 +103,36 @@ def test_the_feeds_own_notices_are_available_rather_than_discarded(tmp_path):
     assert "missing_required_field" in codes
 
 
+def reported_files(loaded, code):
+    return [n.context["filename"] for n in loaded.notices.in_order() if n.code == code]
+
+
+def test_the_conditionally_required_files_are_reported_by_the_read_only_loader(tmp_path):
+    path = tmp_path / "nostops.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("agency.txt", "agency_id,agency_name,agency_url,agency_timezone\n1,A,,\n")
+    with open_feed_view(path) as loaded:
+        assert "stops.txt" in reported_files(loaded, "missing_required_file")
+        assert reported_files(loaded, "missing_recommended_file") == ["feed_info.txt"]
+
+
+def test_a_header_only_feed_info_is_reported_by_the_read_only_loader(tmp_path):
+    path = make_feed(tmp_path)
+    with zipfile.ZipFile(path, "a") as zf:
+        zf.writestr("feed_info.txt", "feed_publisher_name,feed_publisher_url,feed_lang\n")
+    with open_feed_view(path) as loaded:
+        assert reported_files(loaded, "missing_recommended_file") == ["feed_info.txt"]
+
+
+def test_a_feed_info_left_out_of_tables_is_not_judged_empty(tmp_path):
+    path = make_feed(tmp_path)
+    with zipfile.ZipFile(path, "a") as zf:
+        zf.writestr("feed_info.txt", "feed_publisher_name,feed_publisher_url,feed_lang\n")
+    with open_feed_view(path, tables=["trips.txt"]) as loaded:
+        assert reported_files(loaded, "missing_recommended_file") == []
+        assert reported_files(loaded, "missing_required_file") == []
+
+
 def test_the_store_is_closed_on_the_way_out(tmp_path):
     """The context manager owns the temporary database, so a caller cannot leak
     one by holding the view past the block."""
@@ -217,3 +247,35 @@ def test_the_raw_reader_is_reachable_from_the_package_root(tmp_path):
     assert "open_raw_view" in gtfs_validator.__all__
     with gtfs_validator.open_raw_view(make_untypeable_feed(tmp_path)) as raw:
         assert list(raw.rows("trips.txt"))
+
+
+def badly_quoted_stops(tmp_path):
+    path = tmp_path / "quotes.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(
+            "stops.txt",
+            "stop_id,stop_name,stop_lat,stop_lon\nS1,Main St,40.7,-74.0\n"
+            'S2,"Main "Street" Stop",40.71,-74.01\nS3,"Third" x,40.72,-74.02\n'
+            "S4,Fourth,40.73,-74.03\n",
+        )
+    return path
+
+
+def test_a_badly_quoted_field_costs_the_raw_view_no_rows(tmp_path):
+    with open_raw_view(badly_quoted_stops(tmp_path)) as raw:
+        rows = list(raw.rows("stops.txt"))
+    assert [row["stop_id"] for row in rows] == ["S1", "S2", "S3", "S4"]
+    assert [row["stop_name"] for row in rows[1:3]] == ['"Main "Street" Stop"', '"Third" x']
+
+
+def test_the_strict_path_fails_the_same_table(tmp_path):
+    with open_feed_view(badly_quoted_stops(tmp_path)) as loaded:
+        assert loaded.view.dependency_failed("stops.txt")
+
+
+def test_a_badly_quoted_header_cell_reads_as_its_literal_in_the_raw_view(tmp_path):
+    path = tmp_path / "header.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("stops.txt", 'stop_id,"stop_na"me\nS1,Main\n')
+    with open_raw_view(path) as raw:
+        assert next(iter(raw.rows("stops.txt")))['"stop_na"me'] == "Main"

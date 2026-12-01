@@ -157,30 +157,16 @@ def test_an_empty_key_iterates_from_bucket_zero():
     assert len(order) == 21
 
 
-def test_a_guava_multimap_starts_at_thirty_two_buckets():
-    """`ArrayListMultimap.create()` pre-sizes for 12 keys, so its table is 32, not 16.
-
-    `Maps.capacity(12)` is 12/0.75 + 1 = 17, and HashMap rounds an initial capacity up to a power
-    of two. Measured on the pinned jar's Guava with five keys chosen to separate the two: the
-    multimap yields them in insertion order and a plain HashMap moves S10 to second place.
-    """
+def test_a_guava_33_multimap_starts_at_sixteen_buckets_like_a_plain_hashmap():
     keys = ["S6", "S7", "S8", "S9", "S10"]
-    assert multimap_order(keys) == ["S6", "S7", "S8", "S9", "S10"]
+    assert multimap_order(keys) == ["S6", "S10", "S7", "S8", "S9"]
     assert hashmap_order(keys) == ["S6", "S10", "S7", "S8", "S9"]
 
 
-def test_the_two_collections_converge_once_they_have_grown():
-    """Why this went unnoticed through an ordering audit and eleven reviews.
-
-    Both tables resize by doubling, so after enough insertions they hold the same capacity and
-    every later arrangement agrees. Every ordering probe in this project used about a thousand
-    keys, where the two are indistinguishable. The difference lives below about 25 keys, and a
-    report can still hit its 1,000-sample cap there whenever a rule emits many notices per key.
-    """
-    thousand = [f"SD{index:04d}" for index in range(1005)]
-    assert multimap_order(thousand) == hashmap_order(thousand)
-    small = [f"S{index + 6}" for index in range(5)]
-    assert multimap_order(small) != hashmap_order(small)
+def test_the_multimap_and_a_plain_hashmap_agree_at_every_size():
+    for count in (5, 12, 13, 25, 1005):
+        keys = [f"SD{index:04d}" for index in range(count)]
+        assert multimap_order(keys) == hashmap_order(keys)
 
 
 def test_a_composite_key_survives_a_treeified_bin():
@@ -203,14 +189,7 @@ def test_a_composite_key_survives_a_treeified_bin():
     assert sorted(grouping_by_order(keys, auto_value_hash)) == sorted(keys)
 
 
-def test_long_keys_use_the_thirty_two_bucket_table():
-    """`long_multimap_order`, pinned to the `fast1` probe's measured group order.
-
-    These are six of that feed's trip fingerprints, written in the order the trip-id multimap
-    inserts them, which for these six ids is their alphabetical order. The jar reports their
-    notices as TB, TJ, TH, TA, TE, TD, and a 16-bucket table gives a different sequence, so
-    this is about the capacity as much as about `Long.hashCode`.
-    """
+def test_long_keys_use_the_sixteen_bucket_table_of_guava_33():
     fingerprints = {
         1531072278823761014: "TA",
         545257142897386253: "TB",
@@ -220,12 +199,12 @@ def test_long_keys_use_the_thirty_two_bucket_table():
         8205400816368101138: "TJ",
     }
     assert [fingerprints[key] for key in long_multimap_order(fingerprints)] == [
-        "TB",
-        "TJ",
         "TH",
+        "TB",
         "TA",
         "TE",
         "TD",
+        "TJ",
     ]
 
 

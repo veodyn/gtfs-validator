@@ -101,16 +101,9 @@ def test_a_removal_before_its_addition_still_leaves_the_date_active():
 
 
 def test_an_inverted_range_raises_rather_than_adding_nothing():
-    # addInterval opens with a Preconditions.checkArgument, so an inverted calendar
-    # row aborts the whole interval build. Measured: on a feed whose calendar runs
-    # 20261231 to 20260101 the jar reports two runtime_exception_in_validator_error
-    # entries naming FeedServiceWindowValidator and ServiceSpreadValidator and none
-    # of their five notices. Silently adding nothing let a later calendar_dates
-    # addition produce a window upstream never reports.
     interval = ServiceInterval()
     with pytest.raises(ValueError, match="must be before or equal"):
         interval.add_interval(d(2026, 12, 31), d(2026, 1, 1), ALL_DAYS)
-    # Before the zero-pattern return, so a zero pattern does not excuse it.
     with pytest.raises(ValueError, match="must be before or equal"):
         interval.add_interval(d(2026, 12, 31), d(2026, 1, 1), 0)
 

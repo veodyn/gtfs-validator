@@ -77,21 +77,72 @@ def test_a_report_with_no_notices_keeps_the_loop_indentation() -> None:
     assert table[body + 2] == "        </tbody>"
 
 
-def test_rows_past_the_cap_leave_one_indentation_line_each() -> None:
-    """The cap is a th:if on the row, not a slice, so the iterations still happen.
-
-    Measured on a feed carrying 60 unknown files: the jar writes fifty rows and
-    then ten 36-space lines before </tbody>.
-    """
+def _sixty_unknown_files() -> list[str]:
     container = NoticeContainer(max_exports_per_type=60)
     for index in range(60):
         container.add(Notice("unknown_file", Severity.INFO, {"filename": f"extra{index}.md"}))
-    table = notice_table(container)
+    return notice_table(container)
+
+
+def test_rows_past_the_cap_are_not_rendered_and_leave_nothing_behind() -> None:
+    table = _sixty_unknown_files()
     page = "\n".join(table)
     assert "extra49.md" in page
     assert "extra50.md" not in page
     last_row = len(table) - 1 - table[::-1].index("                                    </tr>")
-    trailing = 0
-    while table[last_row + 1 + trailing] == " " * 36:
-        trailing += 1
-    assert trailing == 10
+    assert table[last_row + 1] == "                                </tbody>"
+
+
+def test_a_code_past_the_cap_names_its_total_and_the_cap() -> None:
+    assert (
+        "                             <p><span>60</span> affected records, up to "
+        "<span>50</span> are displayed below.</p>"
+    ) in _sixty_unknown_files()
+
+
+def test_totals_count_every_notice_including_the_ones_not_retained() -> None:
+    container = NoticeContainer(max_per_type=3)
+    for index in range(70):
+        container.add(Notice("unknown_file", Severity.INFO, {"filename": f"extra{index}.md"}))
+    table = notice_table(container)
+    assert table[0] == "    <h3><span>70</span> notices reported"
+    assert "                    <td >70</td>" in table
+    assert "<span>70</span> affected records" in "\n".join(table)
+
+
+def test_columns_come_only_from_the_rows_the_page_lists() -> None:
+    container = NoticeContainer()
+    for index in range(50):
+        container.add(
+            Notice(
+                "duplicate_key",
+                Severity.ERROR,
+                {
+                    "filename": "stops.txt",
+                    "oldCsvRowNumber": 2,
+                    "newCsvRowNumber": index + 3,
+                    "fieldName1": "stop_id",
+                    "fieldValue1": "S1",
+                    "fieldName2": None,
+                    "fieldValue2": None,
+                },
+            )
+        )
+    container.add(
+        Notice(
+            "duplicate_key",
+            Severity.ERROR,
+            {
+                "filename": "calendar_dates.txt",
+                "oldCsvRowNumber": 2,
+                "newCsvRowNumber": 3,
+                "fieldName1": "service_id",
+                "fieldValue1": "WEEK",
+                "fieldName2": "date",
+                "fieldValue2": "20260602",
+            },
+        )
+    )
+    page = "\n".join(notice_table(container))
+    assert "<span>fieldName1</span>" in page
+    assert "<span>fieldName2</span>" not in page

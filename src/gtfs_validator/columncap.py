@@ -28,158 +28,163 @@ So four rules, none of which a plain reading suggests:
   doubled `""` inside a quoted field is one content character, a single quote, that consumes two.
 - **A newline inside a quoted field is content**, and the line index follows the physical line
   where parsing stopped rather than where the row began.
-
-`message` is **not** reproduced: upstream's is 5.6 KB of univocity's own settings dump. See
-a deliberate, measured difference from upstream's message text.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
+from enum import Enum
 
-from gtfs_validator.javatext import utf16_length
-from gtfs_validator.notices import Notice, Severity
+from gtfs_validator.javatext import TRIM_CEILING, trim, utf16_length
+from gtfs_validator.parsefailure import (
+    UNESCAPED_QUOTE_HEADLINE,
+    ColumnTooLong,
+    UnescapedQuote,
+    unexpected_character_headline,
+)
 
 DEFAULT_MAX_CHARS_PER_COLUMN = 4096
 UNLIMITED = -1
-# Univocity exposes a header cell longer than this as empty, which turns a long header into
-# empty_column_name rather than unknown_column. Measured on a 4,096-character header cell.
 MAX_HEADER_CHARS = 1024
 _QUOTE = '"'
 _DELIMITER = ","
-_LINE_BREAKS = ("\r", "\n")
+_ROW_BREAK = "\n"
 
 
-class ColumnTooLong(Exception):
-    """One field over the cap, carrying what the notice needs."""
+class _Field(Enum):
+    START = 0
+    BARE = 1
+    QUOTED = 2
+    QUOTE_SEEN = 3
+    AFTER_CLOSE = 4
 
-    def __init__(self, char_index: int, column_index: int, line_index: int, content: str) -> None:
-        super().__init__(f"column {column_index} on line {line_index} exceeds the cap")
-        self.char_index = char_index
-        self.column_index = column_index
-        self.line_index = line_index
-        self.content = content
 
-    def notice(self, filename: str, cap: int) -> Notice:
-        return Notice(
-            "csv_parsing_failed",
-            Severity.ERROR,
-            {
-                "filename": filename,
-                "charIndex": self.char_index,
-                "columnIndex": self.column_index,
-                "lineIndex": self.line_index,
-                # Ours, not univocity's 5.6 KB settings dump. Divergence 10 records why.
-                "message": (
-                    f"Length of parsed input ({cap + 1}) exceeds the maximum number of "
-                    f"characters defined in your parser settings ({cap})."
-                ),
-                "parsedContent": self.content,
-            },
-        )
+_IN_QUOTES = (_Field.QUOTED, _Field.QUOTE_SEEN)
 
 
 class ColumnCapScanner:
-    """Passes lines through to the CSV reader, watching field lengths as it goes.
-
-    Cheap on ordinary input: a field cannot be longer than the line holding it, so a line whose
-    own UTF-16 length is within the cap is forwarded after a length check. Only a long line, or
-    one continuing a quoted field, is examined character by character.
-    """
-
-    def __init__(self, cap: int = DEFAULT_MAX_CHARS_PER_COLUMN) -> None:
+    def __init__(
+        self, cap: int = DEFAULT_MAX_CHARS_PER_COLUMN, lenient_quotes: bool = False
+    ) -> None:
         self.cap = cap
+        self.lenient_quotes = lenient_quotes
         self._offset = 0
         self._line_index = 0
-        self._in_quotes = False
-        # Field state is instance-level because a quoted field spans lines: resetting it per line
-        # made a field split as "AAA\nBBB" read as two short fields and pass a cap it exceeds.
+        self._state = _Field.START
+        self._in_header = True
+        self._row_has_content = False
         self._column_index = 0
         self._length = 0
         self._content: list[str] = []
 
     def scan(self, lines: Iterable[str]) -> Iterator[str]:
         for line in lines:
-            if self.cap != UNLIMITED and not self._skippable(line):
+            if self._skippable(line):
+                if self._in_header and trim(line):
+                    self._in_header = False
+            else:
                 self._examine(line)
             self._offset += utf16_length(line)
             self._line_index += 1
             yield line
 
     def _skippable(self, line: str) -> bool:
-        """Whether this line can be forwarded without counting its characters.
+        return (
+            self._state not in _IN_QUOTES
+            and _QUOTE not in line
+            and (self.cap == UNLIMITED or utf16_length(line) <= self.cap)
+        )
 
-        Three conditions, and the third is the one that was missing: a line containing *any* quote
-        has to be examined, because a quote can open a field that continues onto the next line and
-        the content before the newline still counts toward it. Tracking only the quote parity lost
-        that content, so a field of 3,000 characters then 1,096 more read as one of 1,096 and
-        passed a cap it exceeds.
+    def _examine(self, line: str) -> None:
+        offset = self._offset
+        for character in line:
+            self._step(character, offset)
+            offset += utf16_length(character)
 
-        A feed that quotes most of its lines therefore pays the character scan on them. That is a
-        larger constant on the same linear pass, and it buys the only accounting that matches.
-        """
-        return not self._in_quotes and _QUOTE not in line and utf16_length(line) <= self.cap
+    def _step(self, character: str, offset: int) -> None:
+        state = self._state
+        if state is _Field.QUOTED:
+            if character == _QUOTE:
+                self._state = _Field.QUOTE_SEEN
+            else:
+                self._take(character, offset)
+        elif state is _Field.QUOTE_SEEN:
+            self._after_quote(character, offset)
+        elif state is _Field.AFTER_CLOSE:
+            self._after_close(character, offset)
+        elif character == _DELIMITER:
+            self._end_field()
+        elif character == _ROW_BREAK:
+            self._end_row()
+        elif state is _Field.BARE:
+            self._take(character, offset)
+        elif character <= TRIM_CEILING and not self._in_header:
+            return
+        elif character == _QUOTE:
+            self._row_has_content = True
+            self._state = _Field.QUOTED
+        else:
+            self._state = _Field.BARE
+            self._take(character, offset)
+
+    def _after_quote(self, character: str, offset: int) -> None:
+        if character == _QUOTE:
+            self._state = _Field.QUOTED
+            self._take(_QUOTE, offset)
+        elif character == _DELIMITER:
+            self._end_field()
+        elif character == _ROW_BREAK:
+            self._end_row()
+        elif character <= TRIM_CEILING:
+            self._state = _Field.AFTER_CLOSE
+        else:
+            self._fail_on_stray_quote(character, offset, UNESCAPED_QUOTE_HEADLINE)
+
+    def _after_close(self, character: str, offset: int) -> None:
+        if character == _DELIMITER:
+            self._end_field()
+        elif character == _ROW_BREAK:
+            self._end_row()
+        elif character > TRIM_CEILING:
+            self._fail_on_stray_quote(character, offset, unexpected_character_headline(character))
+
+    def _fail_on_stray_quote(self, character: str, offset: int, headline: str) -> None:
+        if self.lenient_quotes:
+            self._state = _Field.BARE
+            self._take(character, offset)
+            return
+        raise UnescapedQuote(
+            offset + 1, self._column_index, self._line_index, "".join(self._content), headline
+        )
 
     def _start_field(self) -> None:
+        self._state = _Field.START
         self._length = 0
         self._content = []
 
-    def _examine(self, line: str) -> None:
-        if not self._in_quotes:
-            self._column_index = 0
-            self._start_field()
-        offset = self._offset
-        position = 0
-        while position < len(line):
-            character = line[position]
-            width = utf16_length(character)
-            if character == _QUOTE and (self._in_quotes or self._length == 0):
-                # A quote only opens a field when it *starts* one. Toggling on every quote made a
-                # stray quote inside an unquoted value open a phantom quoted field, and the
-                # scanner then swallowed the rest of the file: an over-long field after `A"` was
-                # not reported at all, and a downstream rule reported a stop the jar never
-                # reaches. Measured.
-                if self._in_quotes and line[position + 1 : position + 2] == _QUOTE:
-                    # A doubled quote is one content character consuming two, which is why
-                    # charIndex cannot be derived from the field's start.
-                    self._take(_QUOTE, offset)
-                    offset += 2
-                    position += 2
-                    continue
-                self._in_quotes = not self._in_quotes
-                offset += width
-                position += 1
-                continue
-            if not self._in_quotes and character == _DELIMITER:
-                self._column_index += 1
-                self._start_field()
-                offset += width
-                position += 1
-                continue
-            if not self._in_quotes and character in _LINE_BREAKS:
-                offset += width
-                position += 1
-                continue
-            # Inside quotes a newline is content, which is what makes a split field one field.
-            self._take(character, offset)
-            offset += width
-            position += 1
+    def _end_field(self) -> None:
+        self._row_has_content = True
+        self._column_index += 1
+        self._start_field()
+
+    def _end_row(self) -> None:
+        if self._row_has_content:
+            self._in_header = False
+        self._row_has_content = False
+        self._column_index = 0
+        self._start_field()
 
     def _take(self, character: str, offset: int) -> None:
         self._length += utf16_length(character)
-        if self._length <= self.cap:
+        if character > TRIM_CEILING:
+            self._row_has_content = True
+        if self.cap == UNLIMITED or self._length <= self.cap:
             self._content.append(character)
             return
         raise ColumnTooLong(
-            offset + 1, self._column_index, self._line_index, "".join(self._content)
+            offset + 1, self._column_index, self._line_index, "".join(self._content), self.cap
         )
 
 
 def truncate_header(header: list[str]) -> list[str]:
-    """Univocity exposes an over-long header cell as empty.
-
-    Measured on a 4,096-character header cell, under the column cap and so not a parse failure:
-    the jar reports `empty_column_name` and a missing required column, where keeping the text
-    reported `unknown_column` instead.
-    """
     return ["" if utf16_length(cell) > MAX_HEADER_CHARS else cell for cell in header]

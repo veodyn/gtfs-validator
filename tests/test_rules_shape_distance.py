@@ -241,18 +241,6 @@ def test_shapes_come_out_in_hashmap_order():
 
 
 def test_few_shapes_above_the_cap_use_the_multimap_order():
-    """The ordering case a thousand-key probe structurally cannot see.
-
-    Measured on `shapecap`: five shapes whose ids separate a 16-bucket table from a 32-bucket
-    one, each with 300 decreasing pairs, so the code reports 1,500 notices and keeps 1,000. The
-    jar's samples cover S6, S7, S8 and S9. Upstream indexes with `ArrayListMultimap.create()`,
-    pre-sized for 12 keys and so starting at 32 buckets, where `hashmap_order` starts at 16 and
-    would have kept S10 in place of S9.
-
-    Every earlier ordering probe in this project used about a thousand keys, by which point both
-    collections have resized to a common capacity and agree exactly. That is why this survived an
-    ordering audit: the probes could not distinguish the two.
-    """
     ids = ["S6", "S7", "S8", "S9", "S10"]
     points = []
     row = 2
@@ -266,4 +254,4 @@ def test_few_shapes_above_the_cap_use_the_multimap_order():
     for notice in reported[:1000]:
         if notice["shapeId"] not in kept:
             kept.append(notice["shapeId"])
-    assert kept == ["S6", "S7", "S8", "S9"]
+    assert kept == ["S6", "S10", "S7", "S8"]

@@ -34,83 +34,73 @@ pending because the release arrived before it was logged.
   in `tests/test_manifest.py`, `UPSTREAM_TAG` in `differential.yml`, and the pin
   line in the README.
 
-## Left as work
+## Ported after the bump
 
-`tests/test_manifest.py::test_manifest_carries_the_full_upstream_surface` fails
-by name on the 19 codes below, which is the intended state of this branch until
-each one has a rule module and both fixtures.
+Every v9.0.0 notice code is implemented, and `test_manifest` passes. The work is
+listed by surface:
 
-New codes, by upstream validator:
+- licenses.txt: the five `LicenseValidator` codes, plus its `duplicate_key`
+  notices for normalised table names. The SPDX list is generated from the jar's
+  bundled `spdx/licenses.json` (3.29.0) by `tools/sync_spdx_licenses.py`.
+- Stops and stations: `stops_too_close`, `stations_too_close`,
+  `stop_too_close_to_non_parent_station`, both parent-distance codes,
+  `parent_station_missing_timezone`, and `irrelevant_max_slope_set_for_pathway_mode`
+  with the `missing_recommended_field` notices `PathwayModeFieldsValidator` also
+  emits.
+- Trips: `duplicate_trips`, `too_many_consecutive_stop_times_with_same_time`, the
+  `trips.shape_id` condition on `missing_required_field`, `MissingShapesFileValidator`
+  on `missing_recommended_file`, and `TripHeadsignValidator` skipping only the
+  circular trip.
+- Transfers and translations: `transfer_walking_speed_too_fast`, the
+  `min_transfer_time` and blank-`transfer_type` conditions, and both
+  `translation_unknown_field_*` codes with the validator's new early exit.
+- Engine: `empty_required_file`, `invalid_line_ending`, univocity's strict
+  unescaped-quote handling (with the read-ahead row loss), and bare CR read as
+  data. `open_raw_view` keeps the lenient pre-v9 quote handling, because it
+  exists to reproduce a lenient reader.
+- Changed behaviour with no code change: a reversed calendar row is skipped,
+  `feed_info.txt` with no rows counts as missing, and Guava 33 pre-sizes
+  multimaps at 16 buckets instead of 32, which reorders samples on small feeds
+  (`javahash.py`).
+- Report and CLI: notice retention limits (2,000 per code, 200,000 in total),
+  the v9 HTML template and its 50-row tables, `summary.performanceMetrics`,
+  repeatable `--http_header`, `-q`, and exit 255 for a zip entry the jar cannot
+  open.
+- Jar-derived data regenerated at v9.0.0: notice schema and descriptions,
+  `phone_lengths.json` (libphonenumber 9.0.44), `tlds.json` (commons-validator
+  1.11.0). URL, email and phone checks ported to the new library versions.
+- Bugs that were already there before v9 and surfaced while porting, now fixed:
+  Gson's number and string escaping in report.json, empty service-window bounds,
+  and `missing_required_field` sources no longer lost when one source table
+  fails.
 
-- `LicenseValidator` (new): `missing_license_spdx_id_or_custom_license_url`
-  (ERROR), `forbidden_license_spdx_id_or_custom_license_url` (ERROR),
-  `invalid_license_spdx_id` (ERROR), `deprecated_license_spdx_id` (WARNING),
-  `licenses_unknown_table_name` (WARNING). Needs the SPDX list upstream bundles
-  in `util/SpdxLicenseList.java`.
-- `StopStationDistanceValidator` (new): `stops_too_close`, `stations_too_close`,
-  `stop_too_close_to_non_parent_station` (all WARNING, under 2 m).
-- `ParentStationDistanceValidator` (new): `child_stop_far_from_parent_station`
-  (INFO), `child_stop_too_far_from_parent_station` (WARNING, over 10 km).
-- `ParentStationValidator` (modified): `parent_station_missing_timezone` (INFO).
-- `PathwayModeFieldsValidator` (new): `irrelevant_max_slope_set_for_pathway_mode`
-  (WARNING).
-- `DuplicateTripsValidator` (new): `duplicate_trips` (WARNING).
-- `TooManyConsecutiveStopTimesWithSameTimeValidator` (new):
-  `too_many_consecutive_stop_times_with_same_time` (INFO).
-- `TransferWalkingSpeedValidator` (new): `transfer_walking_speed_too_fast` (INFO).
-- `TranslationFieldAndReferenceValidator` (modified):
-  `translation_unknown_field_name`, `translation_unknown_field_value` (WARNING).
-- Engine: `empty_required_file` (ERROR), `invalid_line_ending` (ERROR), both
-  constructed by the table loader.
+Upstream files that only refactored, with no output change, were read and
+cleared one by one.
 
-Existing codes whose conditions moved, per the release notes. The Java is not
-read yet:
+## Verified
 
-- `missing_required_field`: `TripShapeIdConditionalValidator` (new;
-  `trips.shape_id` when continuous pickup or drop-off is set in `routes.txt` or
-  `stop_times.txt`), `TransferMinTransferTimeConditionalValidator` (new;
-  `min_transfer_time` when `transfer_type` is 2),
-  `TransferStopIdsConditionalValidator` (modified; stop ids now also required
-  when `transfer_type` is empty).
-- `missing_recommended_file`: `MissingShapesFileValidator` (new; absent
-  `shapes.txt` on a feed with no demand-responsive service).
-- `csv_parsing_failed`: unescaped quotes inside a field (`parsing/CsvFile.java`,
-  `parsing/RowParser.java`).
+- Full suite green. `tools/measure_scale.py`: 27.8 s, 117 MB peak.
+- 385 probe feeds against the v9.0.0 jar with `DATE=2026-06-01`. Of these:
+  - 354 match.
+  - 8 differ only in the last floating-point digit. The v8.0.1 jar printed the
+    same digits, and the README already lists this.
+  - 11 abort with exit 255 and no report on both sides.
+  - 6 are other differences listed in the README: the univocity stale-buffer
+    message, the deflated line-ending window, and the `malformed_json` wording.
+  - 6 are open: the two corrupt-deflate probes, `method12`, and the unshrink,
+    implode and deflate64 probes, all listed below.
 
-Upstream sources the generator diff does not classify, modified between the
-two tags and not yet read. Each is either a refactor or a behaviour change, and
-only the Java says which:
+## Still open
 
-- Validators: `FeedServiceWindowValidator`, `MatchingFeedAndAgencyLangValidator`,
-  `MissingFeedInfoValidator`, `MissingTripEdgeValidator`,
-  `OverlappingPickupDropOffZoneValidator`, `PickupBookingRuleIdValidator`,
-  `ShapeIncreasingDistanceValidator`, `ShapeToStopMatchingValidator`,
-  `StopTimeArrivalAndDepartureTimeValidator`,
-  `StopTimeIncreasingDistanceValidator`, `StopTimeTravelSpeedValidator`,
-  `TripHeadsignValidator`, `TripWithShapeDistTraveledButNoShapeDistancesValidator`.
-- Notices whose context did not change: `DuplicateKeyNotice`, `EmptyFileNotice`,
-  `InvalidLanguageCodeNotice`, `MixedCaseRecommendedFieldNotice`,
-  `PointNearOriginNotice`, `PointNearPoleNotice`,
-  `StartAndEndRangeEqualNotice`, `StartAndEndRangeOutOfOrderNotice`.
-- Report and loading: `NoticeContainer`, `ValidationReport`,
-  `JsonReportSummary`, `JsonReportSummaryGenerator`, `HtmlReportGenerator`,
-  `reportsummary/model/{FeedMetadata,ReportSummary,TableMetadata}`,
-  `GtfsFeedLoader`, `TableLoader`, `CsvFileLoader`, `GeoJsonFileLoader`.
-- Utilities: `S2Earth`, `CalendarUtil`, `ServiceIntervalCache`,
-  `util/shape/{ShapePoints,Problem}`, `input/CountryCode`.
+- A corrupt deflate stream, or an entry whose method byte does not match its
+  data (bzip2 probe `method12`), gives `runtime_exception_in_loader_error` here
+  or validates normally. The jar gives `csv_parsing_failed`, or aborts with exit
+  255. v8.0.1 gave an `i_o_error` system error instead, so this changed in v9.
+- Unshrink, implode and deflate64 entries: the jar reads them, Python's zipfile
+  cannot.
+- A lone `\ud800` escape in `locations.geojson` raises `UnicodeEncodeError`
+  in our loader. The jar loads it.
+- The real-feed corpus sweep. The README's agreement rate still describes
+  v8.0.1:
 
-## Owed
-
-The jar-derived data was not regenerated, because it needs the `v9.0.0` jar:
-`notice_descriptions.json` and `notice_schema.json`
-(`tools/sync_notice_descriptions.py`, `tools/sync_notice_schema.py`), the
-reference data from `tools/sync_reference_data.py`, `jts_messages.json`, and the
-HTML golden. Upstream rewrote the doc comments on at least the two
-`TripAndShapeDistanceValidator` notices, so the descriptions have moved.
-
-The differential corpus sweep. The baseline was measured against the v8.0.1 jar
-and is now stale:
-
-    tools/fetch_real_corpus.py && PYTHON=.venv/bin/python tools/sweep_real_corpus.sh <jar>
-
-Until it runs, the agreement rate in the README describes the old pin.
+      tools/fetch_real_corpus.py && PYTHON=.venv/bin/python tools/sweep_real_corpus.sh <jar>

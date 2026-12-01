@@ -19,6 +19,8 @@ IMPLEMENTED: set[str] = {
     "missing_recommended_file",
     "unknown_file",
     "empty_file",
+    "empty_required_file",
+    "invalid_line_ending",
     "invalid_input_files_in_subfolder",
     "too_many_rows",
     "csv_parsing_failed",
@@ -53,6 +55,8 @@ IMPLEMENTED: set[str] = {
     "translation_unknown_table_name",
     "translation_unexpected_value",
     "translation_foreign_key_violation",
+    "translation_unknown_field_name",
+    "translation_unknown_field_value",
     "unused_trip",
     "unsorted_stop_times",
     "stop_without_stop_time",
@@ -184,6 +188,7 @@ IMPLEMENTED: set[str] = {
     # TransferDistanceValidator, one pass over transfers.txt against the stop tree.
     "transfer_distance_above_2_km",
     "transfer_distance_too_large",
+    "transfer_walking_speed_too_fast",
     # UrlConsistencyValidator, one validator over agency.txt, routes.txt and stops.txt.
     "same_route_and_agency_url",
     "same_stop_and_agency_url",
@@ -211,7 +216,6 @@ IMPLEMENTED: set[str] = {
     "block_trips_with_overlapping_stop_times",
     # OverlappingPickupDropOffZoneValidator, whose zone test is JTS's `overlaps`.
     "overlapping_zone_and_pickup_drop_off_window",
-    # TripHeadsignValidator, which stops at the first circular trip. Upstream's bug, ported.
     "trip_headsign_matches_intermediate_stop",
     # PathwayReachableLocationValidator, two breadth-first searches over the pathway graph.
     "pathway_unreachable_location",
@@ -221,6 +225,20 @@ IMPLEMENTED: set[str] = {
     "stop_too_far_from_shape_using_user_distance",
     "stop_has_too_many_matches_for_shape",
     "stops_match_shape_out_of_order",
+    "missing_license_spdx_id_or_custom_license_url",
+    "forbidden_license_spdx_id_or_custom_license_url",
+    "invalid_license_spdx_id",
+    "deprecated_license_spdx_id",
+    "licenses_unknown_table_name",
+    "duplicate_trips",
+    "too_many_consecutive_stop_times_with_same_time",
+    "stops_too_close",
+    "stations_too_close",
+    "stop_too_close_to_non_parent_station",
+    "child_stop_far_from_parent_station",
+    "child_stop_too_far_from_parent_station",
+    "parent_station_missing_timezone",
+    "irrelevant_max_slope_set_for_pathway_mode",
 }
 
 

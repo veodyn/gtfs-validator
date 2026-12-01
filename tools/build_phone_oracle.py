@@ -21,6 +21,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from _jar_version import bundled_in
+
 ORACLE_SOURCE = Path(__file__).resolve().parent / "_oracle" / "PhoneOracle.java"
 OUT = Path(__file__).resolve().parents[1] / "tests/data/phone_oracle.json"
 
@@ -103,10 +105,6 @@ VALUES = [
     _translate("2025550173", FULLWIDTH),
     FULLWIDTH_PLUS + _translate("12025550173", FULLWIDTH),
     FULLWIDTH_PLUS + _translate("442079460958", FULLWIDTH),
-    # RFC 3966 "tel:" URIs, whose parameters parse() strips before it checks
-    # viability. A phone-context holding a calling code joins the number; a domain
-    # one is dropped. This build has no phone-context validity check, so an absurd
-    # context is ignored rather than fatal.
     "tel:+1-202-555-0173",
     "tel:202-555-0173",
     "tel:202-555-0173;phone-context=example.com",
@@ -120,6 +118,18 @@ VALUES = [
     "tel:99;phone-context=+1202555017",
     ";phone-context=+1",
     "202-555-0173;phone-context=example.com",
+    "tel:202-555-0173;phone-context=+",
+    "tel:202-555-0173;phone-context=+1-2(3).4",
+    "tel:202-555-0173;phone-context=+-",
+    "tel:202-555-0173;phone-context=+1--2",
+    "tel:202-555-0173;phone-context=example-.com",
+    "tel:202-555-0173;phone-context=a--b.com",
+    "tel:202-555-0173;phone-context=1.com",
+    "tel:202-555-0173;phone-context=com.",
+    "tel:202-555-0173;phone-context=ex_ample.com",
+    "tel:202-555-0173;phone-context=" + _translate("+44", ARABIC_INDIC),
+    "tel:202-555-0173;phone-context=;isub=1",
+    "tel:+1-202-555-0173;phone-context=",
     # SECOND_NUMBER_START_PATTERN is case sensitive, so "/x" cuts and "/X" does not.
     "2025550173/x1234567890",
     "2025550173/X1234567890",
@@ -184,7 +194,7 @@ def main() -> None:
             {
                 "_meta": {
                     "source": "com.google.i18n.phonenumbers.PhoneNumberUtil, "
-                    "as bundled in gtfs-validator 8.0.1",
+                    f"as bundled in {bundled_in(args.jar)}",
                     "method": "isPossibleNumber(value, region)",
                     "note": "the raw libphonenumber verdict; upstream's unknown-country "
                     "gate is applied by the caller, not recorded here",

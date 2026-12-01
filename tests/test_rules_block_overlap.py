@@ -236,31 +236,23 @@ def test_a_block_id_that_is_present_but_empty_is_still_a_block():
     assert [(row["tripIdA"], row["tripIdB"], row["blockId"]) for row in got] == [("TH1", "TH2", "")]
 
 
-def test_blocks_come_out_in_multimap_order():
-    """The groups are a Guava multimap's values, so the block ids decide the order.
-
-    **B6 is written before B1**, which is the whole point. In file order this feed's blocks are
-    B6 then B1; the multimap yields B1 then B6, and the notices come out that way. An earlier
-    version of this test put B1 first, where the two orders agree, so a rule iterating a plain
-    dict of blocks passed it. A test whose subject is an ordering has to be given an input whose
-    orderings differ.
-    """
-    times = stop_times("TF1", (H8, H8), (H11, H11), first_row=2)
-    times += stop_times("TF2", (H9, H9), (H11 + 30 * MINUTE, H11 + 30 * MINUTE), first_row=4)
-    times += stop_times("TA1", (H8, H8), (H9, H9), first_row=6)
+def test_blocks_come_out_in_multimap_order_rather_than_file_order():
+    times = stop_times("TA1", (H8, H8), (H9, H9), first_row=2)
     times += stop_times(
         "TA2",
         (H8 + 30 * MINUTE, H8 + 30 * MINUTE),
         (H9 + 30 * MINUTE, H9 + 30 * MINUTE),
-        first_row=8,
+        first_row=4,
     )
+    times += stop_times("TF1", (H8, H8), (H11, H11), first_row=6)
+    times += stop_times("TF2", (H9, H9), (H11 + 30 * MINUTE, H11 + 30 * MINUTE), first_row=8)
     trips = [
-        trip(2, "TF1", "B6"),
-        trip(3, "TF2", "B6"),
-        trip(4, "TA1", "B1"),
-        trip(5, "TA2", "B1"),
+        trip(2, "TA1", "B1"),
+        trip(3, "TA2", "B1"),
+        trip(4, "TF1", "B6"),
+        trip(5, "TF2", "B6"),
     ]
-    assert [n["blockId"] for n in fire(trips, times)] == ["B1", "B6"]
+    assert [n["blockId"] for n in fire(trips, times)] == ["B6", "B1"]
 
 
 def test_the_code_is_registered_as_an_error():

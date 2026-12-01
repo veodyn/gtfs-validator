@@ -33,18 +33,14 @@ from functools import cache
 from pathlib import Path
 
 from gtfs_validator.notices import NoticeContainer, Severity
-from gtfs_validator.report import _defined
+from gtfs_validator.report import _defined, dumps_json
 from gtfs_validator.summary import FeedFacts, RunConfig
 
 DATA = Path(__file__).resolve().parent / "data"
 TEMPLATE = DATA / "report_template.html"
 
-# The template's static halves, by line number. The tail starts at the `<br>`
-# before the footer, not at `</body>`: the footer is static markup and belongs to
-# the copied region. Asserted in tests against the vendored file so a template
-# bump fails loudly rather than rendering nonsense.
 HEAD_LINES = 227
-TAIL_FROM = 382
+TAIL_FROM = 383
 
 RULES_URL = "https://gtfs-validator.mobilitydata.org/rules.html"
 MAX_ROWS = 50
@@ -82,7 +78,7 @@ def field_value(value: object) -> str:
     as `&quot;feed_info.txt&quot;`. So the value is serialised before escaping,
     not formatted for a human.
     """
-    return esc(json.dumps(value, ensure_ascii=False))
+    return esc(dumps_json(value, html_safe=False))
 
 
 def _comment(code: str, field: str) -> str:
@@ -93,16 +89,10 @@ def _comment(code: str, field: str) -> str:
 
 
 def notices_map(container: NoticeContainer) -> dict[Severity, dict[str, list]]:
-    """`summary.noticesMap`: severity descending, then code ascending.
-
-    A `TreeMap` on `SeverityLevel` with `Comparator.reverseOrder()`, and the enum
-    declares INFO, WARNING, ERROR, so the page runs ERROR, WARNING, INFO. Codes
-    inside each are a plain `TreeMap`, so alphabetical.
-    """
     by_severity: dict[Severity, dict[str, list]] = {}
     for notices in container.grouped().values():
         first = notices[0]
-        by_severity.setdefault(first.severity, {})[first.code] = list(notices)
+        by_severity.setdefault(first.severity, {})[first.code] = list(notices[:MAX_ROWS])
     return {
         severity: dict(sorted(codes.items()))
         for severity, codes in sorted(by_severity.items(), reverse=True)
