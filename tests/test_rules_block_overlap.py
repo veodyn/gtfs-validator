@@ -236,21 +236,21 @@ def test_a_block_id_that_is_present_but_empty_is_still_a_block():
     assert [(row["tripIdA"], row["tripIdB"], row["blockId"]) for row in got] == [("TH1", "TH2", "")]
 
 
-def test_blocks_come_out_in_multimap_order():
-    times = stop_times("TF1", (H8, H8), (H11, H11), first_row=2)
-    times += stop_times("TF2", (H9, H9), (H11 + 30 * MINUTE, H11 + 30 * MINUTE), first_row=4)
-    times += stop_times("TA1", (H8, H8), (H9, H9), first_row=6)
+def test_blocks_come_out_in_multimap_order_rather_than_file_order():
+    times = stop_times("TA1", (H8, H8), (H9, H9), first_row=2)
     times += stop_times(
         "TA2",
         (H8 + 30 * MINUTE, H8 + 30 * MINUTE),
         (H9 + 30 * MINUTE, H9 + 30 * MINUTE),
-        first_row=8,
+        first_row=4,
     )
+    times += stop_times("TF1", (H8, H8), (H11, H11), first_row=6)
+    times += stop_times("TF2", (H9, H9), (H11 + 30 * MINUTE, H11 + 30 * MINUTE), first_row=8)
     trips = [
-        trip(2, "TF1", "B6"),
-        trip(3, "TF2", "B6"),
-        trip(4, "TA1", "B1"),
-        trip(5, "TA2", "B1"),
+        trip(2, "TA1", "B1"),
+        trip(3, "TA2", "B1"),
+        trip(4, "TF1", "B6"),
+        trip(5, "TF2", "B6"),
     ]
     assert [n["blockId"] for n in fire(trips, times)] == ["B6", "B1"]
 
