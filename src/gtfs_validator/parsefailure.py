@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from gtfs_validator.javaio import JavaStreamError
 from gtfs_validator.notices import Notice, Severity
+from gtfs_validator.univocityappender import separator_note
 
 UNIVOCITY_EXCEPTION_PREFIX = "com.univocity.parsers.common.TextParsingException - "
 UNESCAPED_QUOTE_HEADLINE = (
@@ -112,6 +114,10 @@ class ParseFailure(Exception):
     def message(self) -> str:
         return UNIVOCITY_EXCEPTION_PREFIX + self.headline if self.wrapped else self.headline
 
+    @property
+    def stop_units(self) -> int | None:
+        return self.char_index
+
     def full_message(self, state: ParserState) -> str:
         if any(separator in self.content for separator in LINE_SEPARATOR_CHARACTERS):
             return self.message
@@ -155,3 +161,68 @@ class ColumnTooLong(ParseFailure):
 
 class UnescapedQuote(ParseFailure):
     wrapped = True
+
+
+READ_FAILURE_PREFIX = "java.lang.IllegalStateException - Error reading from input"
+NO_MESSAGE = "Error parsing input: "
+NULL_CHARACTERS_NOTE = (
+    "\nIdentified {count} null characters ('\0') on parsed content. This may indicate the data "
+    "is corrupt or its encoding is invalid. Parsed content:\n\tParsed content: {content}"
+)
+
+
+class ReadFailure(ParseFailure):
+    def __init__(
+        self,
+        char_index: int,
+        column_index: int,
+        line_index: int,
+        content: str,
+        appender: str,
+        failure: JavaStreamError,
+    ) -> None:
+        if failure.is_io:
+            headline = READ_FAILURE_PREFIX
+        else:
+            reason = "null" if failure.java_message is None else failure.java_message
+            headline = f"{failure.java_class} - {reason}"
+        super().__init__(char_index, column_index, line_index, content, headline)
+        self.appender = appender
+
+    @property
+    def stop_units(self) -> int | None:
+        return None
+
+    def full_message(self, state: ParserState) -> str:
+        message = self.headline + separator_note(self.appender)
+        if "\0" in self.content:
+            message += NULL_CHARACTERS_NOTE.format(
+                count=self.content.count("\0"), content=self.content.replace("\0", "\\0")
+            )
+        details = [
+            f"line={self.line_index}",
+            f"column={self.column_index}",
+            f"record={state.records_before}",
+        ]
+        if self.char_index:
+            details.append(f"charIndex={self.char_index}")
+        if state.headers is not None:
+            details.append(f"headers=[{', '.join(state.headers)}]")
+        if self.content:
+            details.append(f"content parsed={self.content}")
+        return f"{message}\n{parser_configuration(state.cap)}\n{INTERNAL_STATE}{', '.join(details)}"
+
+
+def unreadable_head_notice(filename: str, message: str | None) -> Notice:
+    return Notice(
+        "csv_parsing_failed",
+        Severity.ERROR,
+        {
+            "filename": filename,
+            "charIndex": 0,
+            "columnIndex": -1,
+            "lineIndex": -1,
+            "message": NO_MESSAGE if message is None else message,
+            "parsedContent": "",
+        },
+    )

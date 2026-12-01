@@ -35,12 +35,20 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator
 from enum import Enum
 
+from gtfs_validator.javareader import ReadInterrupted
 from gtfs_validator.javatext import TRIM_CEILING, trim, utf16_length
 from gtfs_validator.parsefailure import (
     UNESCAPED_QUOTE_HEADLINE,
     ColumnTooLong,
+    ReadFailure,
     UnescapedQuote,
     unexpected_character_headline,
+)
+from gtfs_validator.univocityappender import (
+    AppenderArrays,
+    high_surrogate,
+    index_of_unit,
+    plain_slow_field,
 )
 
 DEFAULT_MAX_CHARS_PER_COLUMN = 4096
@@ -60,11 +68,15 @@ class _Field(Enum):
 
 
 _IN_QUOTES = (_Field.QUOTED, _Field.QUOTE_SEEN)
+_NO_BOUNDARIES: frozenset[int] = frozenset()
 
 
 class ColumnCapScanner:
     def __init__(
-        self, cap: int = DEFAULT_MAX_CHARS_PER_COLUMN, lenient_quotes: bool = False
+        self,
+        cap: int = DEFAULT_MAX_CHARS_PER_COLUMN,
+        lenient_quotes: bool = False,
+        fill_starts: list[int] | None = None,
     ) -> None:
         self.cap = cap
         self.lenient_quotes = lenient_quotes
@@ -76,30 +88,111 @@ class ColumnCapScanner:
         self._column_index = 0
         self._length = 0
         self._content: list[str] = []
+        self._fill_starts = fill_starts if fill_starts is not None else []
+        self._next_fill = 0
+        self._appenders = AppenderArrays(cap)
+        self._slow = False
 
     def scan(self, lines: Iterable[str]) -> Iterator[str]:
-        for line in lines:
-            if self._skippable(line):
-                if self._in_header and trim(line):
-                    self._in_header = False
-            else:
-                self._examine(line)
-            self._offset += utf16_length(line)
-            self._line_index += 1
-            yield line
+        fill_starts = self._fill_starts
+        try:
+            for line in lines:
+                units = utf16_length(line)
+                end = self._offset + units
+                boundaries = (
+                    self._boundaries_through(end)
+                    if self._next_fill < len(fill_starts) and fill_starts[self._next_fill] <= end
+                    else _NO_BOUNDARIES
+                )
+                if self._skippable(line, units):
+                    if self._in_header and trim(line):
+                        self._in_header = False
+                    if boundaries:
+                        self._plain_boundaries(line, boundaries)
+                else:
+                    self._examine(line, boundaries)
+                self._offset = end
+                self._line_index += 1
+                yield line
+        except ReadInterrupted as interrupted:
+            self._interrupt(interrupted)
 
-    def _skippable(self, line: str) -> bool:
+    def _boundaries_through(self, end: int) -> set[int]:
+        found = set()
+        while (
+            self._next_fill < len(self._fill_starts) and self._fill_starts[self._next_fill] <= end
+        ):
+            boundary = self._fill_starts[self._next_fill]
+            if boundary > self._offset:
+                found.add(boundary - 1)
+            self._next_fill += 1
+        return found
+
+    def _plain_boundaries(self, line: str, boundaries: frozenset[int] | set[int]) -> None:
+        for unit in sorted(boundaries):
+            slow = plain_slow_field(line, index_of_unit(line, unit - self._offset))
+            if slow is not None:
+                self._appenders.write(*slow)
+
+    def _interrupt(self, interrupted: ReadInterrupted) -> None:
+        partial = interrupted.partial
+        self._examine(partial[:-1], self._boundaries_through(interrupted.units - 1))
+        last = partial[-1:]
+        column = self._column_index
+        if self._closed_by_fast_path(last):
+            column += 1
+            content = ""
+        else:
+            content = "".join(self._content) if self._holds_content(last) else ""
+        if last and self._offset + utf16_length(partial) == interrupted.units:
+            content += high_surrogate(last)
+        failure = interrupted.failure
+        raise ReadFailure(
+            interrupted.units,
+            column,
+            self._line_index,
+            content,
+            self._appenders.snapshot(column, content),
+            failure,
+        )
+
+    def _closed_by_fast_path(self, last: str) -> bool:
+        return (
+            self._state is _Field.QUOTE_SEEN and not self._slow and last in (_DELIMITER, _ROW_BREAK)
+        )
+
+    def _holds_content(self, last: str) -> bool:
+        if self._state is _Field.BARE:
+            return last != _DELIMITER
+        return bool(last) and self._state in _IN_QUOTES
+
+    def _mark_boundary(self, character: str) -> None:
+        state = self._state
+        if state is _Field.START:
+            slow = character > TRIM_CEILING and character != _DELIMITER
+        elif state is _Field.BARE:
+            slow = character != _DELIMITER
+        elif state is _Field.QUOTE_SEEN:
+            slow = character not in (_DELIMITER, _ROW_BREAK)
+        else:
+            slow = True
+        self._slow = self._slow or slow
+
+    def _skippable(self, line: str, units: int) -> bool:
         return (
             self._state not in _IN_QUOTES
             and _QUOTE not in line
-            and (self.cap == UNLIMITED or utf16_length(line) <= self.cap)
+            and (self.cap == UNLIMITED or units <= self.cap)
         )
 
-    def _examine(self, line: str) -> None:
+    def _examine(self, line: str, boundaries: frozenset[int] | set[int]) -> None:
         offset = self._offset
         for character in line:
+            width = utf16_length(character)
+            if offset in boundaries or (width == 2 and offset + 1 in boundaries):
+                self._mark_boundary(character)
             self._step(character, offset)
-            offset += utf16_length(character)
+            offset += width
 
     def _step(self, character: str, offset: int) -> None:
         state = self._state
@@ -107,6 +200,7 @@ class ColumnCapScanner:
             if character == _QUOTE:
                 self._state = _Field.QUOTE_SEEN
             else:
+                self._slow = self._slow or character == _ROW_BREAK
                 self._take(character, offset)
         elif state is _Field.QUOTE_SEEN:
             self._after_quote(character, offset)
@@ -129,6 +223,7 @@ class ColumnCapScanner:
 
     def _after_quote(self, character: str, offset: int) -> None:
         if character == _QUOTE:
+            self._slow = True
             self._state = _Field.QUOTED
             self._take(_QUOTE, offset)
         elif character == _DELIMITER:
@@ -136,6 +231,7 @@ class ColumnCapScanner:
         elif character == _ROW_BREAK:
             self._end_row()
         elif character <= TRIM_CEILING:
+            self._slow = True
             self._state = _Field.AFTER_CLOSE
         else:
             self._fail_on_stray_quote(character, offset, UNESCAPED_QUOTE_HEADLINE)
@@ -161,13 +257,20 @@ class ColumnCapScanner:
         self._state = _Field.START
         self._length = 0
         self._content = []
+        self._slow = False
+
+    def _keep_slow_content(self) -> None:
+        if self._slow:
+            self._appenders.write(self._column_index, "".join(self._content))
 
     def _end_field(self) -> None:
+        self._keep_slow_content()
         self._row_has_content = True
         self._column_index += 1
         self._start_field()
 
     def _end_row(self) -> None:
+        self._keep_slow_content()
         if self._row_has_content:
             self._in_header = False
         self._row_has_content = False

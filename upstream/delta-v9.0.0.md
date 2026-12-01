@@ -106,8 +106,11 @@ cleared one by one.
   - 11 abort with exit 255 and no report on both sides.
   - 6 are other differences listed in the README: the univocity stale-buffer
     message, the deflated line-ending window, and the `malformed_json` wording.
-  - 6 are open: the two corrupt-deflate probes, `method12`, and the unshrink,
-    implode and deflate64 probes, all listed below.
+  - 6 were open: the two corrupt-deflate probes, `method12`, and the unshrink,
+    implode and deflate64 probes. All six match since zip entries are read the
+    way Commons Compress reads them (`zipentry.py`, `javareader.py`), with the
+    three legacy decoders ported. The same change brought the three
+    deflated line-ending window probes into agreement, so 362 of the 385 match.
 - All 60 real feeds in `tools/real_corpus.json` (583 MB) against the v9.0.0 jar
   on 2026-12-01, swept from `18dabd2` with `DATE=2026-06-01 THREADS=4` and
   triaged with `tools/classify_sweep_diffs.py`:
@@ -124,9 +127,7 @@ cleared one by one.
 
 ## Still open
 
-- A corrupt deflate stream, or an entry whose method byte does not match its
-  data (bzip2 probe `method12`), gives `runtime_exception_in_loader_error` here
-  or validates normally. The jar gives `csv_parsing_failed`, or aborts with exit
-  255. v8.0.1 gave an `i_o_error` system error instead, so this changed in v9.
-- Unshrink, implode and deflate64 entries: the jar reads them, Python's zipfile
-  cannot.
+- `missing_recommended_field` samples drawn from more than one file come out
+  in a different order from the jar, in report.html and report.json. Seen on
+  probes by two of the porting workers, the same on `18dabd2`; not yet
+  reduced to a committed probe.
