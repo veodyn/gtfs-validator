@@ -103,20 +103,10 @@ def _typed_rows(
 RECOMMENDED_COLUMNS: dict[str, tuple[str, ...]] = {}
 
 
+NULL_ENTRY_STREAM_MESSAGE = 'Cannot invoke "java.io.InputStream.read()" because "this.in" is null'
+
+
 def _unreadable_table(filename: str, notices: NoticeContainer) -> TableLoad:
-    """What upstream reports for a table it listed but cannot open.
-
-    Only a mac-wrapped zip reaches this. `GtfsZipFileInput` takes the wrapper
-    folder out of the names it lists but not out of the names it reads, so
-    `getFile` asks the archive for an entry it does not hold, Commons Compress
-    answers with a null stream, univocity raises on it, and `CsvFileLoader` catches
-    that as a parse failure and returns a container with INVALID_HEADERS.
-
-    The context is measured off probe `macfeed` rather than reasoned about.
-    `message` is "origin", the name of the null argument in univocity's own check,
-    and the three indices are what a TextParsingException carries when it fails
-    before reading a character.
-    """
     notices.add(
         Notice(
             "csv_parsing_failed",
@@ -126,7 +116,7 @@ def _unreadable_table(filename: str, notices: NoticeContainer) -> TableLoad:
                 "charIndex": 0,
                 "columnIndex": -1,
                 "lineIndex": -1,
-                "message": "origin",
+                "message": NULL_ENTRY_STREAM_MESSAGE,
                 "parsedContent": "",
             },
         )

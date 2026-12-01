@@ -220,7 +220,7 @@ def test_an_unwrapped_table_is_reported_as_a_parse_failure(tmp_path):
             "charIndex": 0,
             "columnIndex": -1,
             "lineIndex": -1,
-            "message": "origin",
+            "message": 'Cannot invoke "java.io.InputStream.read()" because "this.in" is null',
             "parsedContent": "",
         }
     ]
