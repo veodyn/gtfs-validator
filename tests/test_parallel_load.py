@@ -142,10 +142,6 @@ def test_merge_emitted_notices_keep_their_counts_past_the_cap(tmp_path):
 
 
 def test_the_recording_container_retains_no_notices_of_its_own():
-    # The base container is uncapped so its bookkeeping is exact, but retention
-    # is the ops list's job: a pathological table emitting one notice per row
-    # must not also hold every Notice object in the worker's _notices. Review
-    # finding on plan 13, present since plan 11.
     from gtfs_validator.notices import Notice, Severity
     from gtfs_validator.parallel_load import _RecordingContainer
 

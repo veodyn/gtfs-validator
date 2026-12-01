@@ -35,12 +35,6 @@ _SPLIT_BYTES = 256 * 2**20
 def _load_worker(
     archive: str, tables: list[str], db_path: str, country_code: str, caps: tuple[int, int]
 ) -> dict[str, tuple[TableLoad | None, list, Exception | None]]:
-    """One worker's share: (load, notices-in-order, exception) per table.
-
-    Imported and run in a spawned process, so everything here reaches the parent by
-    pickling: `TableLoad`, `Notice` and ordinary exceptions all pickle. The
-    container is uncapped; see the module docstring.
-    """
     from gtfs_validator.container import open_feed
 
     schemas = load_schemas()

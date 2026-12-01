@@ -81,14 +81,6 @@ class NoticeContainer:
         return True
 
     def observe_dropped(self, mapping_key: str, severity: Severity, count: int = 1) -> None:
-        """`add`'s bookkeeping without retention, for the parallel loader's replay.
-
-        A worker that already knows a notice cannot be retained (its local count
-        passed the per-type cap, and local counts never exceed the parent's at
-        replay time) sends only the key, severity and how many; the counts, flags
-        and `error_count` must still move exactly as that many capped `add` calls
-        would move them.
-        """
         if severity is Severity.ERROR:
             self._has_errors = True
             self._error_count += count
