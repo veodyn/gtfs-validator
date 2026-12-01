@@ -116,13 +116,16 @@ for the latest release, so report.html never carries the jar's "A new version
 is available" banner, which the jar prints whenever that endpoint names a
 version other than its own.
 
-**A lone surrogate in `locations.geojson`.** A `\ud800` escape in a feature id
-reaches the report as a valid Java string, but the v9.0.0 jar's `BufferedWriter`
-refuses to encode an unmappable lone surrogate, so its `report.json` and
+**A lone surrogate in the report.** One can reach a notice two ways: a `\ud800`
+escape in a `locations.geojson` feature id, or a `csv_parsing_failed` whose
+`parsedContent` ends on half of an emoji because a read buffer split it. Java holds
+either as a valid string, but the v9.0.0 jar's `BufferedWriter` refuses to encode an
+unmappable lone surrogate. With the geojson id, its `report.json` and
 `system_errors.json` end at that character, with part of the last 8192-character
-buffer written again, and it exits 0. This project writes the whole report with the
-surrogate escaped as Gson would (`\ud800`), so the file stays valid JSON.
-`report.html` matches the jar: the surrogate is the decimal reference `&#55296;`.
+buffer written again, and it exits 0. With the split emoji it writes no
+`report.json` at all. This project writes the whole report with the surrogate
+escaped as Gson would (`\ud800`), so the file stays valid JSON. `report.html`
+matches the jar: the surrogate is the decimal reference `&#55296;`.
 
 **One known defect, not a difference.** A `shape_dist_traveled` of `NaN` draws
 `number_out_of_range` here and nothing from upstream, because Java's

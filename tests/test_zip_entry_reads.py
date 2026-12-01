@@ -163,7 +163,7 @@ def _astral_stop_times(blank_lines: int) -> bytes:
     ("blank_lines", "line", "content"),
     [
         pytest.param(2, 33820, "Sé", id="buffer-ends-on-a-high-surrogate"),
-        pytest.param(1, 33819, "Sé�", id="buffer-ends-on-a-low-surrogate"),
+        pytest.param(1, 33819, "Sé\ud83d", id="buffer-ends-on-a-low-surrogate"),
     ],
 )
 def test_a_buffer_boundary_counts_utf16_units(tmp_path, blank_lines, line, content):
