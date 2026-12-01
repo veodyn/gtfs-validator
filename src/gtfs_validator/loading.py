@@ -158,10 +158,22 @@ def _load_table(
         load=load,
         max_chars_per_column=schema.max_chars_per_column,
     )
-    # Rows that produced an ERROR are excluded from the store, matching
-    # CsvFileLoader: they are not indexed and their entity validators do not run.
-    store.insert_rows(schema, _typed_rows(schema, rows, notices, country_code, load))
+    stored = _CountedRows(_typed_rows(schema, rows, notices, country_code, load))
+    store.insert_rows(schema, stored)
+    if stored.count == 0 and load.is_indexable and schema.presence is Presence.REQUIRED:
+        notices.add(Notice("empty_required_file", Severity.ERROR, {"filename": schema.filename}))
     return load
+
+
+class _CountedRows:
+    def __init__(self, rows: Iterator[dict]) -> None:
+        self._rows = rows
+        self.count = 0
+
+    def __iter__(self) -> Iterator[dict]:
+        for row in self._rows:
+            self.count += 1
+            yield row
 
 
 def _load_geojson(feed: object, notices: NoticeContainer, store: FeedStore) -> TableLoad:
