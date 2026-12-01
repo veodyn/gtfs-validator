@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import re
 import string
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 
 ALPHA = frozenset(string.ascii_letters)
 DIGIT = frozenset(string.digits)
@@ -63,15 +65,25 @@ def _scan(value: str, start: int, end: int, allowed: frozenset[str]) -> int:
     return position
 
 
+@lru_cache(maxsize=16)
+def _plain_run(allowed: frozenset[str]) -> re.Pattern[str]:
+    return re.compile(f"[{re.escape(''.join(sorted(allowed)))}]*")
+
+
+@lru_cache(maxsize=16)
+def _any_of(stops: str) -> re.Pattern[str]:
+    return re.compile(f"[{re.escape(stops)}]")
+
+
 def _check(value: str, start: int, end: int, allowed: frozenset[str]) -> bool:
+    if _plain_run(allowed).fullmatch(value, start, end):
+        return True
     return _scan(value, start, end, allowed) == end
 
 
 def _find(value: str, start: int, end: int, stops: str) -> int:
-    position = start
-    while position < end and value[position] not in stops:
-        position += 1
-    return position
+    found = _any_of(stops).search(value, start, end)
+    return end if found is None else found.start()
 
 
 def _is_ipv4(value: str) -> bool:
@@ -186,6 +198,8 @@ def _is_bracketed_server(authority: str) -> bool:
 
 
 def _is_valid_authority(authority: str) -> bool:
+    if _plain_run(REG_NAME).fullmatch(authority):
+        return True
     registry_end = _scan(authority, 0, len(authority), REG_NAME)
     if registry_end == MALFORMED_ESCAPE:
         return False
