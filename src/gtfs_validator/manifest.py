@@ -221,6 +221,13 @@ IMPLEMENTED: set[str] = {
     "stop_too_far_from_shape_using_user_distance",
     "stop_has_too_many_matches_for_shape",
     "stops_match_shape_out_of_order",
+    "stops_too_close",
+    "stations_too_close",
+    "stop_too_close_to_non_parent_station",
+    "child_stop_far_from_parent_station",
+    "child_stop_too_far_from_parent_station",
+    "parent_station_missing_timezone",
+    "irrelevant_max_slope_set_for_pathway_mode",
 }
 
 

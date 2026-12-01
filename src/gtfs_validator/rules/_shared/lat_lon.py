@@ -64,3 +64,8 @@ LAT_LON_TABLES = (
     ("stops.txt", "stop_lat", "stop_lon", "stop_id"),
     ("shapes.txt", "shape_pt_lat", "shape_pt_lon", None),
 )
+
+
+def near_origin_or_pole(latitude: float, longitude: float) -> bool:
+    near_origin = abs(latitude) <= ORIGIN_DEGREES and abs(longitude) <= ORIGIN_DEGREES
+    return near_origin or abs(latitude) >= POLE_DEGREES
