@@ -53,6 +53,8 @@ IMPLEMENTED: set[str] = {
     "translation_unknown_table_name",
     "translation_unexpected_value",
     "translation_foreign_key_violation",
+    "translation_unknown_field_name",
+    "translation_unknown_field_value",
     "unused_trip",
     "unsorted_stop_times",
     "stop_without_stop_time",
@@ -184,6 +186,7 @@ IMPLEMENTED: set[str] = {
     # TransferDistanceValidator, one pass over transfers.txt against the stop tree.
     "transfer_distance_above_2_km",
     "transfer_distance_too_large",
+    "transfer_walking_speed_too_fast",
     # UrlConsistencyValidator, one validator over agency.txt, routes.txt and stops.txt.
     "same_route_and_agency_url",
     "same_stop_and_agency_url",
