@@ -9,12 +9,11 @@ from __future__ import annotations
 import zipfile
 from collections.abc import Iterable
 from pathlib import Path
-from typing import IO
 
 from gtfs_validator import javahash, schema
-from gtfs_validator.error_ids import AppError, ErrorIds
+from gtfs_validator.javaio import FileSource, JavaInputStream
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
-from gtfs_validator.zipmethods import commons_compress_can_open
+from gtfs_validator.zipentry import open_zip_entry
 
 REQUIRED_FILES = schema.REQUIRED_FILES
 RECOMMENDED_FILES = schema.RECOMMENDED_FILES
@@ -199,23 +198,15 @@ class FeedContainer:
             return entry in self._entries
         return (self.path / entry).is_file()
 
-    def open_table(self, name: str) -> IO[bytes]:
+    def open_table(self, name: str) -> JavaInputStream:
         entry = self.entry_name(name)
         if self._zf is None:
-            return (self.path / entry).open("rb")
+            path = self.path / entry
+            return FileSource(path.open("rb"), path.stat().st_size)
         info = self._entries.get(entry)
-        if info is not None and not commons_compress_can_open(info):
-            raise AppError(
-                ErrorIds.FEED_MEMBER_UNOPENABLE,
-                f"Unsupported compression method {info.compress_type} or encryption",
-                {"filename": name},
-            )
-        return self._zf.open(info if info is not None else entry)
-
-    def compress_type(self, name: str) -> int | None:
-        if self._zf is None:
-            return None
-        return self._entries[self.entry_name(name)].compress_type
+        if info is None:
+            raise KeyError(f"There is no item named {entry!r} in the archive")
+        return open_zip_entry(self.path, info, name)
 
     def size_of(self, name: str) -> int:
         entry = self.entry_name(name)

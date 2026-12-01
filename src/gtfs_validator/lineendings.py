@@ -1,20 +1,11 @@
 from __future__ import annotations
 
-import codecs
-import io
-import zipfile
 from dataclasses import dataclass
-from typing import IO
 
-from gtfs_validator.javatext import utf16_length
 from gtfs_validator.notices import Notice, Severity
 
 CR = "CR"
 CRCRLF = "CRCRLF"
-DECODER_READ_BYTES = 8192
-UNIVOCITY_BUFFER_UNITS = 1024 * 1024
-INFLATER_READ_SLACK_BYTES = 8192
-_UTF8_BOM = codecs.BOM_UTF8
 _CARRIAGE_RETURN = 13
 _LINE_FEED = 10
 
@@ -107,71 +98,3 @@ class LineEndingInspector:
     def _mark(self, line: int, line_ending: str, decisive_offset: int) -> None:
         self.finding = LineEndingFinding(line, line_ending, decisive_offset)
         self._pending_crs = 0
-
-
-class InspectedStream(io.BufferedIOBase):
-    def __init__(self, raw: IO[bytes], inspector: LineEndingInspector) -> None:
-        super().__init__()
-        self._raw = raw
-        self.inspector = inspector
-
-    def readable(self) -> bool:
-        return True
-
-    def read(self, size: int | None = -1) -> bytes:
-        return self._seen(self._raw.read(size), size)
-
-    def read1(self, size: int = -1) -> bytes:
-        return self._seen(self._raw.read1(size), size)
-
-    def drain_to(self, extent: int) -> None:
-        while self.inspector.finding is None and self.inspector.offset < extent:
-            chunk = self._raw.read(min(1 << 16, extent - self.inspector.offset))
-            if not chunk:
-                return
-            self.inspector.feed(chunk)
-
-    def _seen(self, chunk: bytes, size: int | None) -> bytes:
-        if chunk:
-            self.inspector.feed(chunk)
-        elif size != 0:
-            self.inspector.saw_eof = True
-        return chunk
-
-
-def inspected_extent(feed, filename: str, units_consumed: int) -> int:
-    compress_type = feed.compress_type(filename)
-    if compress_type == zipfile.ZIP_STORED:
-        return _rounded_up(_byte_end_of_units(feed, filename, units_consumed))
-    fills = -(-units_consumed // UNIVOCITY_BUFFER_UNITS)
-    end = _rounded_up(_byte_end_of_units(feed, filename, fills * UNIVOCITY_BUFFER_UNITS))
-    return end + (INFLATER_READ_SLACK_BYTES if compress_type is not None else 0)
-
-
-def _rounded_up(offset: int) -> int:
-    return -(-offset // DECODER_READ_BYTES) * DECODER_READ_BYTES
-
-
-def _byte_end_of_units(feed, filename: str, units: int) -> int:
-    with feed.open_table(filename) as raw:
-        head = raw.read(len(_UTF8_BOM))
-        offset = len(_UTF8_BOM) if head == _UTF8_BOM else 0
-        pending = head[offset:]
-        decoder = codecs.getincrementaldecoder("utf-8")("replace")
-        counted = 0
-        while True:
-            chunk = pending or raw.read(DECODER_READ_BYTES)
-            pending = b""
-            if not chunk:
-                return offset
-            state = decoder.getstate()
-            decoded = utf16_length(decoder.decode(chunk))
-            if counted + decoded < units:
-                counted += decoded
-                offset += len(chunk)
-                continue
-            decoder.setstate(state)
-            for index in range(len(chunk)):
-                counted += utf16_length(decoder.decode(chunk[index : index + 1]))
-                if counted >= units:
-                    return offset + index + 1
