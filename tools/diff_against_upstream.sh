@@ -11,7 +11,7 @@
 set -euo pipefail
 
 FEED="${1:?usage: diff_against_upstream.sh FEED.zip [JAR]}"
-JAR="${2:-gtfs-validator-8.0.1-cli.jar}"
+JAR="${2:-gtfs-validator-9.0.0-cli.jar}"
 PYTHON="${PYTHON:-python3}"
 # The date-dependent rules read "today", so both sides must be told the same one
 # or a feed whose calendar expires next week diverges for a reason that is not a

@@ -63,7 +63,7 @@ jobs:
       - name: Fetch the pinned jar
         run: |
           curl -sSL --fail -o "$JAR" \
-            "https://github.com/MobilityData/gtfs-validator/releases/download/${UPSTREAM_TAG}/gtfs-validator-8.0.1-cli.jar"
+            "https://github.com/MobilityData/gtfs-validator/releases/download/${UPSTREAM_TAG}/gtfs-validator-${UPSTREAM_TAG#v}-cli.jar"
           test -s "$JAR"
 
       - name: Clone upstream at the pin

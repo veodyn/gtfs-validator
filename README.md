@@ -49,7 +49,7 @@ badge above. It runs weekly and on any change to `src/` or `tools/`, so unlike t
 | Exit codes | Identical, including the surprising ones. |
 
 Two fields differ on purpose. `summary.validatorVersion` reports this project's
-own version rather than `8.0.1`, because the field names the validator that ran
+own version rather than `9.0.0`, because the field names the validator that ran
 and an archived report should say which of the two produced it. And
 `summary.memoryUsageRecords` carries Python measurements under Java's field
 names, because the JVM heap concepts they are named for have no CPython
@@ -95,7 +95,7 @@ exception text on upstream's side that a Python implementation cannot reproduce
 verbatim. The codes, counts and every other context field match.
 
 **Four things in the report and CLI.** `summary.validatorVersion` names this
-project rather than `8.0.1`. `summary.memoryUsageRecords` carries Python
+project rather than `9.0.0`. `summary.memoryUsageRecords` carries Python
 measurements under Java's field names, since the JVM heap concepts they are named
 for have no CPython equivalent. `feedInfo["Feed Language"]` is always English,
 where upstream's answer depends on the host JVM's locale, because a report should
