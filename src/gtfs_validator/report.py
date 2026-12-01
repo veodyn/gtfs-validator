@@ -12,7 +12,11 @@ import re
 from decimal import Decimal
 from pathlib import Path
 
+from .javatext import double_string
 from .notices import NoticeContainer
+
+JAVA_PLAIN_NOTATION_FLOOR = 1e-3
+JAVA_PLAIN_NOTATION_CEILING = 1e7
 
 
 def _entries(container: NoticeContainer) -> list[dict]:
@@ -134,6 +138,10 @@ def _json_safe(value: object) -> object:
         if value != value:
             return "NaN"
         return "Infinity" if value > 0 else "-Infinity"
+    if isinstance(value, float) and value != 0 and not (
+        JAVA_PLAIN_NOTATION_FLOOR <= abs(value) < JAVA_PLAIN_NOTATION_CEILING
+    ):
+        return f"{_DECIMAL_MARK}{double_string(value)}{_DECIMAL_MARK}"
     if isinstance(value, dict):
         return {k: _json_safe(v) for k, v in value.items()}
     if isinstance(value, list):

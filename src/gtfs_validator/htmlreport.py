@@ -33,7 +33,7 @@ from functools import cache
 from pathlib import Path
 
 from gtfs_validator.notices import NoticeContainer, Severity
-from gtfs_validator.report import _defined
+from gtfs_validator.report import _defined, dumps_json
 from gtfs_validator.summary import FeedFacts, RunConfig
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -78,7 +78,7 @@ def field_value(value: object) -> str:
     as `&quot;feed_info.txt&quot;`. So the value is serialised before escaping,
     not formatted for a human.
     """
-    return esc(json.dumps(value, ensure_ascii=False))
+    return esc(dumps_json(value))
 
 
 def _comment(code: str, field: str) -> str:
