@@ -221,6 +221,11 @@ IMPLEMENTED: set[str] = {
     "stop_too_far_from_shape_using_user_distance",
     "stop_has_too_many_matches_for_shape",
     "stops_match_shape_out_of_order",
+    "missing_license_spdx_id_or_custom_license_url",
+    "forbidden_license_spdx_id_or_custom_license_url",
+    "invalid_license_spdx_id",
+    "deprecated_license_spdx_id",
+    "licenses_unknown_table_name",
 }
 
 
