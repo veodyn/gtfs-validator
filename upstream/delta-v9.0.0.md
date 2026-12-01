@@ -89,6 +89,19 @@ cleared one by one.
     message, the deflated line-ending window, and the `malformed_json` wording.
   - 6 are open: the two corrupt-deflate probes, `method12`, and the unshrink,
     implode and deflate64 probes, all listed below.
+- All 60 real feeds in `tools/real_corpus.json` (583 MB) against the v9.0.0 jar
+  on 2026-12-01, swept from `18dabd2` with `DATE=2026-06-01 THREADS=4` and
+  triaged with `tools/classify_sweep_diffs.py`:
+  - 39 match.
+  - 21 differ only in floating-point digits of S2-derived values, the README's
+    first deliberate difference. Notice codes and counts agree on all of them.
+    The largest differences were 1.8e-9 m in `geoDistanceToShape` and 3e-13
+    degrees in a stop-to-shape `match` location, above the 2.8e-14 degrees the
+    probes had measured, so the README now quotes both.
+  - No other divergence, and no `system_errors.json` difference on any feed.
+  - `1161-GR`, which diverged on v8.0.1 because its legacy translations header
+    gated `MissingFeedInfoValidator`, now matches. Its translations header is
+    still the legacy one.
 
 ## Still open
 
@@ -100,7 +113,3 @@ cleared one by one.
   cannot.
 - A lone `\ud800` escape in `locations.geojson` raises `UnicodeEncodeError`
   in our loader. The jar loads it.
-- The real-feed corpus sweep. The README's agreement rate still describes
-  v8.0.1:
-
-      tools/fetch_real_corpus.py && PYTHON=.venv/bin/python tools/sweep_real_corpus.sh <jar>
