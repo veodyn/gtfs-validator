@@ -52,7 +52,21 @@ def run_validation(
     truncated archive is a runtime failure, and upstream still writes both
     reports for it rather than dying with a traceback.
     """
-    tracker = tracker or PerformanceTracker.begin()
+    if tracker is None:
+        own_tracker = PerformanceTracker.begin()
+        try:
+            return run_validation(
+                path,
+                notices,
+                system_errors,
+                country_code,
+                validation_date,
+                threads,
+                register,
+                own_tracker,
+            )
+        finally:
+            own_tracker.stop()
     try:
         feed = open_feed(path)
     except Exception as exc:  # noqa: BLE001 - reported, not swallowed

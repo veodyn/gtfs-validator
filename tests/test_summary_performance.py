@@ -82,6 +82,21 @@ def test_stopping_the_tracker_unhooks_its_collector_callback():
     assert metrics["gcTimeSeconds"] >= 0.0
 
 
+def test_a_validation_given_no_tracker_leaves_no_collector_callback(tmp_path):
+    from pathlib import Path
+
+    from gtfs_validator.notices import NoticeContainer
+    from gtfs_validator.pipeline import run_validation
+
+    feed = tmp_path / "feed.zip"
+    with zipfile.ZipFile(feed, "w") as archive:
+        for name, text in CLEAN_FEED.items():
+            archive.writestr(name, text)
+    before = list(gc.callbacks)
+    run_validation(Path(feed), NoticeContainer(), NoticeContainer())
+    assert gc.callbacks == before
+
+
 def test_a_tracker_stopped_before_its_input_was_ready_still_unhooks():
     tracker = PerformanceTracker.begin()
     tracker.stop()
