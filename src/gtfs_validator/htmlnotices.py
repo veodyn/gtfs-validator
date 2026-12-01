@@ -25,7 +25,7 @@ from gtfs_validator.htmlreport import (
     notices_map,
     unique_fields,
 )
-from gtfs_validator.notices import NoticeContainer
+from gtfs_validator.notices import NoticeContainer, Severity
 from gtfs_validator.report import _defined
 from gtfs_validator.summary import FeedFacts
 
@@ -99,7 +99,9 @@ def _window_span(key: str) -> list[str]:
 
 def notice_table(container: NoticeContainer) -> list[str]:
     """The accordion table: one pair of rows per notice code, severity descending."""
-    counts = _severity_counts(container)
+    by_severity = notices_map(container)
+    totals = _totals_by_code(container, by_severity)
+    counts = _severity_counts(totals)
     total = sum(counts.values())
     out = [
         f"    <h3><span>{total}</span> notices reported",
@@ -118,7 +120,6 @@ def notice_table(container: NoticeContainer) -> list[str]:
         "        </thead>",
         "        <tbody>",
     ]
-    by_severity = notices_map(container)
     # A feed with no notices at all still leaves the text node in front of the
     # outer `<span th:each>` behind, and it ends in that span's indentation.
     # Measured on a feed the jar reports nothing about: an 8-space line is all
@@ -129,7 +130,7 @@ def notice_table(container: NoticeContainer) -> list[str]:
         out.append("        <span>")
         for code, notices in by_code.items():
             out.append("            <span>")
-            out += _code_block(code, severity.name, notices)
+            out += _code_block(code, severity.name, notices, totals[severity][code])
             out.append("            </span>")
         out.append("        </span>")
     return [*_join_repeats(out), "        </tbody>", "    </table>"]
@@ -156,27 +157,32 @@ def _join_repeats(lines: list[str]) -> list[str]:
     return merged
 
 
-def _severity_counts(container: NoticeContainer) -> dict[str, int]:
-    counts: dict[str, int] = {}
-    for notices in container.grouped().values():
-        name = notices[0].severity.name
-        counts[name] = counts.get(name, 0) + len(notices)
-    return counts
+def _totals_by_code(
+    container: NoticeContainer, by_severity: dict[Severity, dict[str, list]]
+) -> dict[Severity, dict[str, int]]:
+    return {
+        severity: {code: container.count_for(f"{code}{severity.value}") for code in by_code}
+        for severity, by_code in by_severity.items()
+    }
 
 
-def _code_block(code: str, severity: str, notices: list) -> list[str]:
+def _severity_counts(totals: dict[Severity, dict[str, int]]) -> dict[str, int]:
+    return {severity.name: sum(by_code.values()) for severity, by_code in totals.items()}
+
+
+def _code_block(code: str, severity: str, notices: list, total: int) -> list[str]:
     fields = unique_fields(notices)
     truncation = (
-        f"                             <p>Only the first {MAX_ROWS} of "
-        f"<span>{len(notices)}</span> affected records are displayed below.</p>"
-        if len(notices) > MAX_ROWS
+        f"                             <p><span>{total}</span> affected records, up to "
+        f"<span>{MAX_ROWS}</span> are displayed below.</p>"
+        if total > MAX_ROWS
         else "                             "
     )
     return [
         '                <tr class="notice">',
         f"                    <td >{esc(code)}</td>",
         f'                    <td class="{severity.lower()}" >{severity}</td>',
-        f"                    <td >{len(notices)}</td>",
+        f"                    <td >{total}</td>",
         "                </tr>",
         '                <tr class="description">',
         '                    <td colspan="4">',
@@ -225,15 +231,8 @@ def _head_cells(code: str, fields: list[str]) -> list[str]:
 
 
 def _body_rows(notices: list, fields: list[str]) -> list[str]:
-    """The sample rows, capped at MAX_ROWS by a `th:if` on the row itself.
-
-    The cap is `th:if="${iterStat.index < 50}"`, so the iterations past it still
-    happen and each leaves its row's indentation behind, exactly as any other
-    element a false th:if removes. Measured on a feed with 60 unknown files: the
-    jar writes fifty rows and then ten 36-space lines before </tbody>.
-    """
     out: list[str] = []
-    for notice in notices[:MAX_ROWS]:
+    for notice in notices:
         context = _defined(notice.context)
         out.append("                                    <tr>")
         out.append(" " * 40)
@@ -242,5 +241,4 @@ def _body_rows(notices: list, fields: list[str]) -> list[str]:
             out.append(f"                                            <td >{rendered}</td>")
             out.append(" " * 40)
         out.append("                                    </tr>")
-    out += [" " * 36] * max(0, len(notices) - MAX_ROWS)
     return out

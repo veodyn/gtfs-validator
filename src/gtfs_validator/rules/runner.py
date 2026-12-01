@@ -118,14 +118,6 @@ def run_rules(
         # Buffered rather than added as they come: a rule that turns out to depend on a
         # failed table emits nothing at all, so notices from before the read it failed on
         # have to be discarded. Upstream never starts the validator in the first place.
-        #
-        # The buffer is a container rather than a list, so it applies the same caps on the way
-        # in that the destination would. A list was unbounded in the number of notices one rule
-        # emits, which made our peak worse than upstream's for no gain: upstream caps retention
-        # as each notice arrives and only ever holds the capped set. `merge` is its `addAll`, so
-        # counts are summed and the caps are not applied twice; `totalNotices` stays exact for a
-        # rule that emits more than the cap, and the retained notices keep their order, so the
-        # exported samples are the same ones either way.
         produced = NoticeContainer(
             max_total=notices.max_total,
             max_per_type=notices.max_per_type,

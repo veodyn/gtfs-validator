@@ -124,9 +124,6 @@ def test_carried_failures_survive_pickling_where_app_errors_do_not():
 
 
 def test_merge_emitted_notices_keep_their_counts_past_the_cap(tmp_path):
-    """The review's reproduction: header notices reach the container through
-    `merge`, which deliberately bypasses the caps, so a count one past the
-    per-type cap distinguishes op replay from notice replay."""
     from gtfs_validator.notices import MAX_NOTICES_PER_TYPE
 
     columns = ",".join(f"x{i}" for i in range(MAX_NOTICES_PER_TYPE + 1))
@@ -176,6 +173,50 @@ def test_unretainable_adds_aggregate_into_one_counts_op():
     assert destination.count_for("code2") == 7
     assert destination.error_count() == 7
     assert len(destination.in_order()) == 2
+
+
+def _stream_past_the_total_cap():
+    from gtfs_validator.notices import Notice, Severity
+
+    stream = [Notice("unknown_file", Severity.INFO, {"filename": f"x{row}"}) for row in range(4)]
+    stream.append(Notice("missing_required_file", Severity.ERROR, {"filename": "stops.txt"}))
+    stream += [Notice("unknown_file", Severity.INFO, {"filename": f"y{row}"}) for row in range(3)]
+    return stream
+
+
+def test_replay_matches_direct_adds_once_the_total_cap_is_reached():
+    from gtfs_validator.notices import NoticeContainer
+    from gtfs_validator.parallel_load import _RecordingContainer, _replay
+
+    caps = (2, 1000)
+    direct = NoticeContainer(*caps)
+    recording = _RecordingContainer(caps)
+    for notice in _stream_past_the_total_cap():
+        direct.add(notice)
+        recording.add(notice)
+    replayed = NoticeContainer(*caps)
+    _replay(replayed, recording.ops)
+    assert replayed.in_order() == direct.in_order()
+    assert replayed.count_for("unknown_file0") == direct.count_for("unknown_file0") == 7
+
+
+def test_replay_after_earlier_tables_still_keeps_a_new_types_first_notice():
+    from gtfs_validator.notices import Notice, NoticeContainer, Severity
+    from gtfs_validator.parallel_load import _RecordingContainer, _replay
+
+    caps = (2, 1000)
+    earlier = [Notice("empty_row", Severity.WARNING, {"csvRowNumber": row}) for row in range(3)]
+    direct = NoticeContainer(*caps)
+    replayed = NoticeContainer(*caps)
+    recording = _RecordingContainer(caps)
+    for notice in earlier:
+        direct.add(notice)
+        replayed.add(notice)
+    for notice in _stream_past_the_total_cap():
+        direct.add(notice)
+        recording.add(notice)
+    _replay(replayed, recording.ops)
+    assert replayed.in_order() == direct.in_order()
 
 
 def test_a_split_worker_setup_failure_is_carried_not_raised():

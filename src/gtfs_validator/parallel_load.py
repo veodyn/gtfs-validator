@@ -6,14 +6,6 @@ own temporary SQLite file, and returns per-table results. The main process copie
 tables across with `ATTACH` and `INSERT ... SELECT`, which moves rows at C speed
 without pickling any of them, and then replays each table's notices through the real
 container's `add` in canonical file-visit order.
-
-The replay is the whole parity story. The container's caps (`max_total`,
-`max_per_type`) are global running state across the sequential stream, so workers
-collect into **uncapped** containers and the caps are recomputed only in the replay;
-`merge()` cannot be used here because, mirroring upstream's `addAll`, it deliberately
-does not re-apply them. A table whose loader raises keeps the notices it emitted
-before failing and surfaces the same system error in the same position, and its rows
-are simply never copied, which is the sequential `drop_table` by another route.
 """
 
 from __future__ import annotations
