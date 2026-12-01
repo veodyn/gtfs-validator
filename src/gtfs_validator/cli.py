@@ -71,6 +71,16 @@ def _build_parser() -> argparse.ArgumentParser:
         "--stdout", action="store_true", help="write the validation report to stdout"
     )
     parser.add_argument(
+        "--http_header",
+        action="append",
+        default=[],
+        metavar="'Name: Value'",
+        help="HTTP header sent when downloading --url; repeatable, comma-separated",
+    )
+    parser.add_argument(
+        "-q", "--quiet", action="store_true", help="silence non-critical log messages"
+    )
+    parser.add_argument(
         "--fail-on-error",
         action="store_true",
         help=(
@@ -142,7 +152,8 @@ def _source(args, system_errors: NoticeContainer, work: str) -> str | None:
     target = fetch.target_for(args.storage_directory, Path(work))
     agent = fetch.user_agent(VERSION, ".".join(str(part) for part in sys.version_info[:3]))
     try:
-        return str(fetch.download(args.url, target, agent))
+        headers = cliargs.http_headers(args.http_header)
+        return str(fetch.download(args.url, target, agent, headers))
     except Exception as exc:  # noqa: BLE001 - reported, not swallowed
         _system_error(system_errors, args.url, exc)
         return None

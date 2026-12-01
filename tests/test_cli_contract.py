@@ -20,7 +20,7 @@ def test_url_is_fetched_and_a_failed_fetch_is_a_system_error(tmp_path, monkeypat
     """
     from gtfs_validator import fetch
 
-    def refuse(url, target, agent, timeout=300):
+    def refuse(url, target, agent, headers, timeout=300):
         raise OSError("nope")
 
     monkeypatch.setattr(fetch, "download", refuse)

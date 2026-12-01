@@ -34,14 +34,16 @@ def user_agent(version: str, python_version: str) -> str:
     return f"{USER_AGENT_PREFIX}/{version} (Python {python_version})"
 
 
-def download(url: str, target: Path, agent: str, timeout: int = 300) -> Path:
+def download(
+    url: str, target: Path, agent: str, headers: dict[str, str], timeout: int = 300
+) -> Path:
     """Fetch `url` to `target`, creating the parent directory as upstream does.
 
     Streamed through `shutil.copyfileobj` rather than `read()` so a large feed
     never lands in memory in one piece.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
-    request = urllib.request.Request(url, headers={"User-Agent": agent})  # noqa: S310
+    request = urllib.request.Request(url, headers={"User-Agent": agent, **headers})  # noqa: S310
     with (
         urllib.request.urlopen(request, timeout=timeout) as response,  # noqa: S310
         target.open("wb") as handle,
