@@ -11816,6 +11816,14 @@
       "flags": 66,
       "pattern": "(?:;ext=(\\p{Nd}{1,20})|[ \u00a0\\t,]*(?:e?xt(?:ensi(?:o\u0301?|\u00f3))?n?|\uff45?\uff58\uff54\uff4e?|\u0434\u043e\u0431|anexo)[:\\.\uff0e]?[ \u00a0\\t,-]*(\\p{Nd}{1,20})#?|[ \u00a0\\t,]*(?:[x\uff58#\uff03~\uff5e]|int|\uff49\uff4e\uff54)[:\\.\uff0e]?[ \u00a0\\t,-]*(\\p{Nd}{1,9})#?|[- ]+(\\p{Nd}{1,6})#|[ \u00a0\\t]*(?:,{2}|;)[:\\.\uff0e]?[ \u00a0\\t,-]*(\\p{Nd}{1,15})#?|[ \u00a0\\t]*(?:,)+[:\\.\uff0e]?[ \u00a0\\t,-]*(\\p{Nd}{1,9})#?)$"
     },
+    "RFC3966_DOMAINNAME_PATTERN": {
+      "flags": 0,
+      "pattern": "^([ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\\p{Nd}]+(\\-+[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\\p{Nd}]+)*\\.)*[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\\p{Nd}]*(\\-+[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\\p{Nd}]+)*\\.?$"
+    },
+    "RFC3966_GLOBAL_NUMBER_DIGITS_PATTERN": {
+      "flags": 0,
+      "pattern": "^\\+(\\p{Nd}|[\\-\\.\\(\\)]?)*\\p{Nd}(\\p{Nd}|[\\-\\.\\(\\)]?)*$"
+    },
     "SECOND_NUMBER_START_PATTERN": {
       "flags": 0,
       "pattern": "[\\\\/] *x"

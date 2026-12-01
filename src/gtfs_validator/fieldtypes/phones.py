@@ -169,7 +169,7 @@ def _parse_national_number(value: str, region: str) -> tuple[int, str] | None:
     if utf16_length(value) > MAX_INPUT_STRING_LENGTH:
         return None
     number = build_national_number_for_parsing(value)
-    if not is_viable_phone_number(number):
+    if number is None or not is_viable_phone_number(number):
         return None
     meta = _region_meta(region)
     if meta is None and not starts_with_plus(number):
