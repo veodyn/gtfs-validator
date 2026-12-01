@@ -78,7 +78,7 @@ def field_value(value: object) -> str:
     as `&quot;feed_info.txt&quot;`. So the value is serialised before escaping,
     not formatted for a human.
     """
-    return esc(dumps_json(value))
+    return esc(dumps_json(value, html_safe=False))
 
 
 def _comment(code: str, field: str) -> str:
