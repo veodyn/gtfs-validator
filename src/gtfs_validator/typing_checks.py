@@ -170,7 +170,6 @@ def check_string(
     if field.type is FieldType.ID and not all(
         PRINTABLE_ASCII_LOW <= ord(c) < PRINTABLE_ASCII_HIGH for c in value
     ):
-        # This one notice keys its column as "columnName", not "fieldName".
         notices.add(
             Notice(
                 "non_ascii_or_non_printable_char",
@@ -178,7 +177,7 @@ def check_string(
                 {
                     "filename": filename,
                     "csvRowNumber": row_number,
-                    "columnName": field.name,
+                    "fieldName": field.name,
                     "fieldValue": value,
                 },
             )

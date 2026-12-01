@@ -72,6 +72,7 @@ def overrunning_trips(feed) -> Iterator[tuple[dict, dict]]:
             trip,
             {
                 "tripId": trip_id,
+                "csvRowNumber": trip["_row_number"],
                 "shapeId": trip.get("shape_id") or "",
                 "maxTripDistanceTraveled": trip_distance,
                 "maxShapeDistanceTraveled": shape_distance,
