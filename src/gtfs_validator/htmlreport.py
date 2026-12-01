@@ -33,7 +33,7 @@ from functools import cache
 from pathlib import Path
 
 from gtfs_validator.notices import NoticeContainer, Severity
-from gtfs_validator.report import _defined, dumps_json
+from gtfs_validator.report import LONE_SURROGATE, _defined, dumps_json
 from gtfs_validator.summary import FeedFacts, RunConfig
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -58,7 +58,6 @@ def _schema() -> dict[str, dict]:
 
 
 def esc(value: object) -> str:
-    """Thymeleaf's HTML escaping, which spells the apostrophe `&#39;`."""
     text = str(value)
     for needle, replacement in (
         ("&", "&amp;"),
@@ -68,7 +67,7 @@ def esc(value: object) -> str:
         ("'", "&#39;"),
     ):
         text = text.replace(needle, replacement)
-    return text
+    return LONE_SURROGATE.sub(lambda match: f"&#{ord(match.group())};", text)
 
 
 def field_value(value: object) -> str:
@@ -78,7 +77,7 @@ def field_value(value: object) -> str:
     as `&quot;feed_info.txt&quot;`. So the value is serialised before escaping,
     not formatted for a human.
     """
-    return esc(dumps_json(value, html_safe=False))
+    return esc(dumps_json(value, html_safe=False, escape_surrogates=False))
 
 
 def _comment(code: str, field: str) -> str:
@@ -179,4 +178,8 @@ def write(
     different_date: bool,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render(notices, facts, config, validated_at, different_date), encoding="utf-8")
+    path.write_text(
+        render(notices, facts, config, validated_at, different_date),
+        encoding="utf-8",
+        errors="replace",
+    )

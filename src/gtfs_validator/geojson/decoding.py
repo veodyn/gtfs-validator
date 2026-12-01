@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from gtfs_validator.geojson.constants import DuplicateKey, UnreadableGeoJson
 from gtfs_validator.javatext import double_string
+
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+_SURROGATE_MARK = "\ufffe"
+
+
+def storable(text: str) -> str:
+    return _LONE_SURROGATE.sub(lambda match: f"{_SURROGATE_MARK}{ord(match.group()):04x}", text)
 
 
 def _as_string(value: Any) -> str:

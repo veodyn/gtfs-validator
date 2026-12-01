@@ -7,7 +7,6 @@ or a header/row length mismatch drops a row. Nothing else does.
 from __future__ import annotations
 
 import csv
-import io
 import re
 from collections.abc import Iterable, Iterator
 
@@ -23,15 +22,17 @@ from gtfs_validator.csvquoting import (
     univocity_header_reverts,
     univocity_values,
 )
+from gtfs_validator.javaio import JavaStreamError
+from gtfs_validator.javareader import UnivocityInput, fill_lines
 from gtfs_validator.javatext import trim, utf16_length
-from gtfs_validator.lineendings import (
-    InspectedStream,
-    LineEndingFinding,
-    LineEndingInspector,
-    inspected_extent,
-)
+from gtfs_validator.lineendings import LineEndingInspector
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
-from gtfs_validator.parsefailure import ParseFailure, ParserState
+from gtfs_validator.parsefailure import (
+    ParseFailure,
+    ParserState,
+    ReadFailure,
+    unreadable_head_notice,
+)
 from gtfs_validator.table_status import TableLoad, TableStatus
 
 MAX_ROW_NUMBER = 1_000_000_000
@@ -111,7 +112,7 @@ def _fetched_one_ahead(
         except ParseFailure as failure:
             notices.add(failure.notice(filename, ParserState(records_before, header, cap)))
             load.fail(TableStatus.UNPARSABLE_ROWS)
-            stop.units = failure.char_index
+            stop.units = failure.stop_units
             return
         if pending is not None:
             yield pending
@@ -146,10 +147,12 @@ def parse_table(
     load = load if load is not None else TableLoad()
     stop = _ParseStop()
     with feed.open_table(filename) as raw:
-        stream = InspectedStream(raw, LineEndingInspector())
+        source = UnivocityInput(raw, LineEndingInspector())
         try:
+            if _head_is_unreadable(source, filename, notices, load):
+                return
             yield from _parsed_rows(
-                stream,
+                source,
                 filename,
                 notices,
                 load,
@@ -162,23 +165,25 @@ def parse_table(
                 lenient_quotes,
             )
         finally:
-            finding = _line_ending_finding(feed, filename, stream, stop)
+            finding = source.line_ending_finding(stop.units)
             if finding is not None:
                 notices.add(finding.notice(filename))
 
 
-def _line_ending_finding(
-    feed, filename: str, stream: InspectedStream, stop: _ParseStop
-) -> LineEndingFinding | None:
-    if stop.units is None:
-        return stream.inspector.at_end_of_input()
-    extent = inspected_extent(feed, filename, stop.units)
-    stream.drain_to(extent)
-    return stream.inspector.within(extent)
+def _head_is_unreadable(
+    source: UnivocityInput, filename: str, notices: NoticeContainer, load: TableLoad
+) -> bool:
+    try:
+        source.open()
+    except JavaStreamError as failure:
+        notices.add(unreadable_head_notice(filename, failure.java_message))
+        load.fail(TableStatus.INVALID_HEADERS)
+        return True
+    return False
 
 
 def _parsed_rows(
-    stream: InspectedStream,
+    stream: UnivocityInput,
     filename: str,
     notices: NoticeContainer,
     load: TableLoad,
@@ -190,9 +195,8 @@ def _parsed_rows(
     stop_on_header_errors: bool,
     lenient_quotes: bool,
 ) -> Iterator[Row]:
-    text = io.TextIOWrapper(stream, encoding="utf-8-sig", errors="replace", newline="\n")
-    scanner = ColumnCapScanner(max_chars_per_column, lenient_quotes)
-    source = RowText(scanner.scan(text))
+    scanner = ColumnCapScanner(max_chars_per_column, lenient_quotes, stream.fill_starts)
+    source = RowText(scanner.scan(fill_lines(stream)))
     records = _records(csv.reader(_with_bare_carriage_returns_shielded(source)), source)
     line_number = 0
     header_units = 0
@@ -208,8 +212,9 @@ def _parsed_rows(
         return
     except ParseFailure as failure:
         notices.add(failure.notice(filename, ParserState(0, None, max_chars_per_column)))
-        load.fail(TableStatus.UNPARSABLE_ROWS)
-        stop.units = failure.char_index
+        unreadable = isinstance(failure, ReadFailure)
+        load.fail(TableStatus.INVALID_HEADERS if unreadable else TableStatus.UNPARSABLE_ROWS)
+        stop.units = failure.stop_units
         return
     header = univocity_header(truncate_header(univocity_header_reverts(raw_header, header_text)))
 

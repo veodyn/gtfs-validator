@@ -73,6 +73,25 @@ listed by surface:
   Gson's number and string escaping in report.json, empty service-window bounds,
   and `missing_required_field` sources no longer lost when one source table
   fails.
+- A lone surrogate escape (`\ud800`) in `locations.geojson` is a valid Java
+  String, so the jar loads the file. What it writes differs by file, measured on
+  the v9.0.0 jar:
+  - `report.json` and `system_errors.json` go through
+    `Files.newBufferedWriter`, whose UTF-8 encoder reports an unmappable
+    character. Gson stops mid-document, the exception is logged, and the file is
+    cut at the first lone surrogate with exit 0, with part of the last 8192-char
+    buffer written again. This is a deliberate difference (README): we write the
+    whole report with the surrogate escaped as `\ud800`.
+  - `report.html` goes through `FileWriter`, whose encoder replaces, but
+    Thymeleaf has already escaped the surrogate to `&#55296;` (decimal
+    code point), so the page is complete.
+  - A feature `id` or geometry `type` carrying one loads, is compared in memory,
+    and never matches a CSV id, since CSV decoding cannot yield a lone
+    surrogate. Ours stores it with each lone surrogate spelled as U+FFFE and four
+    hex digits. `surrogatepass` bytes bind as a BLOB and read back as `bytes`,
+    which `duplicate_geography_id` hashes and prints as `str`, so the in-band
+    spelling stays.
+  - A surrogate in a `properties` key or value is never read and changes nothing.
 
 Upstream files that only refactored, with no output change, were read and
 cleared one by one.
@@ -87,20 +106,28 @@ cleared one by one.
   - 11 abort with exit 255 and no report on both sides.
   - 6 are other differences listed in the README: the univocity stale-buffer
     message, the deflated line-ending window, and the `malformed_json` wording.
-  - 6 are open: the two corrupt-deflate probes, `method12`, and the unshrink,
-    implode and deflate64 probes, all listed below.
+  - 6 were open: the two corrupt-deflate probes, `method12`, and the unshrink,
+    implode and deflate64 probes. All six match since zip entries are read the
+    way Commons Compress reads them (`zipentry.py`, `javareader.py`), with the
+    three legacy decoders ported. The same change brought the three
+    deflated line-ending window probes into agreement, so 362 of the 385 match.
+- All 60 real feeds in `tools/real_corpus.json` (583 MB) against the v9.0.0 jar
+  on 2026-12-01, swept from `18dabd2` with `DATE=2026-06-01 THREADS=4` and
+  triaged with `tools/classify_sweep_diffs.py`:
+  - 39 match.
+  - 21 differ only in floating-point digits of S2-derived values, the README's
+    first deliberate difference. Notice codes and counts agree on all of them.
+    The largest differences were 1.8e-9 m in `geoDistanceToShape` and 3e-13
+    degrees in a stop-to-shape `match` location, above the 2.8e-14 degrees the
+    probes had measured, so the README now quotes both.
+  - No other divergence, and no `system_errors.json` difference on any feed.
+  - `1161-GR`, which diverged on v8.0.1 because its legacy translations header
+    gated `MissingFeedInfoValidator`, now matches. Its translations header is
+    still the legacy one.
 
 ## Still open
 
-- A corrupt deflate stream, or an entry whose method byte does not match its
-  data (bzip2 probe `method12`), gives `runtime_exception_in_loader_error` here
-  or validates normally. The jar gives `csv_parsing_failed`, or aborts with exit
-  255. v8.0.1 gave an `i_o_error` system error instead, so this changed in v9.
-- Unshrink, implode and deflate64 entries: the jar reads them, Python's zipfile
-  cannot.
-- A lone `\ud800` escape in `locations.geojson` raises `UnicodeEncodeError`
-  in our loader. The jar loads it.
-- The real-feed corpus sweep. The README's agreement rate still describes
-  v8.0.1:
-
-      tools/fetch_real_corpus.py && PYTHON=.venv/bin/python tools/sweep_real_corpus.sh <jar>
+- `missing_recommended_field` samples drawn from more than one file come out
+  in a different order from the jar, in report.html and report.json. Seen on
+  probes by two of the porting workers, the same on `18dabd2`; not yet
+  reduced to a committed probe.

@@ -54,6 +54,8 @@ def build_system_errors(container: NoticeContainer) -> dict:
     return {"notices": _entries(container)}
 
 
+LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+GSON_LONE_SURROGATES = {code: f"\\u{code:04x}" for code in range(0xD800, 0xE000)}
 GSON_ALWAYS_ESCAPED = str.maketrans({"\u2028": "\\u2028", "\u2029": "\\u2029"})
 GSON_HTML_SAFE_ESCAPED = str.maketrans(
     {
@@ -68,7 +70,13 @@ GSON_HTML_SAFE_ESCAPED = str.maketrans(
 )
 
 
-def dumps_json(payload: object, *, pretty: bool = False, html_safe: bool = True) -> str:
+def dumps_json(
+    payload: object,
+    *,
+    pretty: bool = False,
+    html_safe: bool = True,
+    escape_surrogates: bool = True,
+) -> str:
     """Serialise a report the way Gson does, compact unless `-p` was given.
 
     Two things here are byte-level parity rather than taste, both measured
@@ -99,12 +107,14 @@ def dumps_json(payload: object, *, pretty: bool = False, html_safe: bool = True)
         ensure_ascii=False,
         allow_nan=False,
     )
-    text = text.translate(GSON_HTML_SAFE_ESCAPED if html_safe else GSON_ALWAYS_ESCAPED)
+    table = GSON_HTML_SAFE_ESCAPED if html_safe else GSON_ALWAYS_ESCAPED
+    text = text.translate(table)
+    if escape_surrogates:
+        text = text.translate(GSON_LONE_SURROGATES)
     return re.sub(f'"{_DECIMAL_MARK}([^"]*){_DECIMAL_MARK}"', r"\1", text)
 
 
 def write_text(text: str, path: Path) -> None:
-    """Write one report, creating the output directory as upstream does."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
 
@@ -112,23 +122,6 @@ def write_text(text: str, path: Path) -> None:
 def write_json(payload: dict, path: Path) -> None:
     """Indented, newline-terminated. Kept for callers that want a readable file."""
     write_text(dumps_json(payload, pretty=True) + "\n", path)
-
-
-# A lone surrogate cannot be encoded as UTF-8. json.loads accepts one from an
-# escape like \ud800, so a feed can put it in a notice's context, and write_json
-# then dies with UnicodeEncodeError before either report is written: the tool
-# produces nothing at all for a feed it should merely have complained about.
-# Each is replaced with U+FFFD, which is what the CSV reader already substitutes
-# for a malformed byte, so one unrepresentable character reads the same wherever it
-# came from.
-_SURROGATES = range(0xD800, 0xE000)
-REPLACEMENT = "\ufffd"
-
-
-def _encodable(value: str) -> str:
-    if not any(ord(char) in _SURROGATES for char in value):
-        return value
-    return "".join(REPLACEMENT if ord(char) in _SURROGATES else char for char in value)
 
 
 # A Decimal has to reach the file as a bare JSON number carrying its own scale, and `json` gives
@@ -146,8 +139,6 @@ def _json_safe(value: object) -> object:
         # str(Decimal) is BigDecimal.toString: it keeps the scale the feed wrote, so -1.20 stays
         # -1.20 and -1e-400 stays -1E-400 rather than underflowing to -0.0.
         return f"{_DECIMAL_MARK}{value}{_DECIMAL_MARK}"
-    if isinstance(value, str):
-        return _encodable(value)
     if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
         if value != value:
             return "NaN"

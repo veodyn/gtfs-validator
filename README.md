@@ -78,12 +78,14 @@ silently change what your pipeline does.
 Everything here was measured against the pinned jar and kept on purpose. Anything
 *not* on this list is a bug worth reporting.
 
-**Floating point, in the last digit only.** Distances and coordinates that pass
-through S2 geometry can differ in their final digit, because one ulp of `sin`
+**Floating point, in the trailing digits.** Distances and coordinates that pass
+through S2 geometry can differ in their trailing digits, because one ulp of `sin`
 inside S2's `toPoint` gets amplified by cancellation. Notice codes and counts are
-identical; only a context value's last digit moves. Worst case measured for a
+identical; only context values move. On probe feeds the worst case measured for a
 latitude is 2.8e-14 degrees, and it affects 52.9% of transfer-sized pairs for the
-`S2Point` overload. This is the one difference you are likely to see on a real
+`S2Point` overload. On the 60 real feeds in `tools/real_corpus.json` the largest
+differences were 1.8e-9 m in a stop-to-shape distance and 3e-13 degrees in a
+matched location. This is the one difference you are likely to see on a real
 feed.
 
 **Number formatting, on a handful of values.** JDK 17 predates the shortest-repr
@@ -94,17 +96,10 @@ old, and this shrinks to nothing when the pin moves past JDK 19.
 **Two message strings.** `malformed_json` carries Java exception text on
 upstream's side that a Python implementation cannot reproduce verbatim.
 `csv_parsing_failed` reproduces univocity's message, settings dump included, except
-when the parser's reused field buffer holds a line break, left there by the failing
-field or by any earlier one: the jar then appends that buffer's stale contents,
-which this project does not reproduce. The
-codes, counts and every other context field match.
-
-**`invalid_line_ending` on a deflated table whose parse stopped early.** The jar
-reports only what its reader had pulled through, which for a deflated entry is a
-1,048,576-character buffer plus however far the last inflater read overshot. The
-overshoot depends on the compressed data; it measured between 7,926 and 8,124 bytes,
-and this project assumes 8,192. A first bad line ending inside that window, on a
-table that also failed to parse, is reported here and not by the jar.
+when a quoting or column-length failure leaves a line break in the parser's reused
+field buffer, put there by the failing field or by any earlier one: the jar then
+appends that buffer's stale contents, which this project reproduces only for a
+failure to read the entry. The codes, counts and every other context field match.
 
 **Five things in the report and CLI.** `summary.validatorVersion` names this
 project rather than `9.0.0`. `summary.memoryUsageRecords` and
@@ -120,6 +115,16 @@ feed off the heap. And this project never asks gtfs-validator.mobilitydata.org
 for the latest release, so report.html never carries the jar's "A new version
 is available" banner, which the jar prints whenever that endpoint names a
 version other than its own.
+
+**A lone surrogate in the report.** One can reach a notice two ways: a `\ud800`
+escape in a `locations.geojson` feature id, or a `csv_parsing_failed` whose
+`parsedContent` ends on half of an emoji because a read buffer split it. Java holds
+either as a valid string, but the v9.0.0 jar's `BufferedWriter` refuses to encode an
+unmappable lone surrogate, so its `report.json` and `system_errors.json` end at that
+character, with part of the last 8192-character buffer written again, and it exits 0.
+This project writes the whole report with the surrogate
+escaped as Gson would (`\ud800`), so the file stays valid JSON. `report.html`
+matches the jar: the surrogate is the decimal reference `&#55296;`.
 
 **One known defect, not a difference.** A `shape_dist_traveled` of `NaN` draws
 `number_out_of_range` here and nothing from upstream, because Java's

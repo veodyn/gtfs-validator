@@ -19,6 +19,8 @@ from gtfs_validator.error_ids import AppError, CarriedFailure, ErrorIds
 from gtfs_validator.geojson import UnreadableGeoJson
 from gtfs_validator.geojson import parse as parse_geojson
 from gtfs_validator.geojson.constants import FEATURE_SCHEMA
+from gtfs_validator.geojson.decoding import storable
+from gtfs_validator.javaio import JavaStreamError
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
 from gtfs_validator.schema import Presence, TableSchema
 from gtfs_validator.store import ROW_NUMBER_COLUMN, FeedStore
@@ -182,6 +184,13 @@ class _CountedRows:
             yield row
 
 
+def _unreadable_json(failure: JavaStreamError) -> Notice:
+    reason = failure.java_class
+    if failure.java_message is not None:
+        reason = f"{reason}: {failure.java_message}"
+    return Notice("malformed_json", Severity.ERROR, {"filename": GEOJSON_FILE, "message": reason})
+
+
 def _load_geojson(feed: object, notices: NoticeContainer, store: FeedStore) -> TableLoad:
     """Parse locations.geojson, storing its features and reporting its load status.
 
@@ -200,11 +209,15 @@ def _load_geojson(feed: object, notices: NoticeContainer, store: FeedStore) -> T
     if not feed.is_readable(GEOJSON_FILE):
         load.fail(TableStatus.UNPARSABLE_ROWS)
         return load
-    with feed.open_table(GEOJSON_FILE) as raw:
-        # errors="replace" for the same reason csvparse uses it: upstream decodes
-        # with onMalformedInput(REPLACE), so malformed bytes become U+FFFD rather
-        # than aborting the read.
-        text = raw.read().decode("utf-8-sig", errors="replace")
+    try:
+        with feed.open_table(GEOJSON_FILE) as raw:
+            data = raw.read()
+    except JavaStreamError as failure:
+        if failure.is_io:
+            notices.add(_unreadable_json(failure))
+        load.fail(TableStatus.UNPARSABLE_ROWS)
+        return load
+    text = data.decode("utf-8-sig", errors="replace")
     # UnreadableGeoJson propagates: the caller turns it into a
     # runtime_exception_in_loader_error, which is what divergence 6 says we do where
     # upstream swallows the failure in a bare catch that only logs. The status is
@@ -218,6 +231,14 @@ def _load_geojson(feed: object, notices: NoticeContainer, store: FeedStore) -> T
     load.columns = frozenset(FEATURE_SCHEMA.column_names)
     store.insert_rows(
         FEATURE_SCHEMA,
-        ({**feature, ROW_NUMBER_COLUMN: feature["feature_index"]} for feature in features),
+        (
+            {
+                **feature,
+                "feature_id": storable(feature["feature_id"]),
+                "geometry_type": storable(feature["geometry_type"]),
+                ROW_NUMBER_COLUMN: feature["feature_index"],
+            }
+            for feature in features
+        ),
     )
     return load
