@@ -39,12 +39,7 @@ from gtfs_validator.javatree import UNTREEIFY_THRESHOLD, Node, TreeBin
 _MASK = 0xFFFFFFFF
 _SIGN_BIT = 0x80000000
 _INITIAL_CAPACITY = 16
-# `ArrayListMultimap.create()` pre-sizes its backing map for Guava's default of 12 expected
-# keys. `Maps.capacity(12)` is 12/0.75 + 1 = 17, and HashMap rounds an initial capacity up to a
-# power of two, so the table starts at 32 buckets rather than 16. Measured on the pinned jar's
-# Guava with keys S6 to S10, where the multimap yields S6 S7 S8 S9 S10 and a plain HashMap
-# yields S6 S10 S7 S8 S9.
-_MULTIMAP_CAPACITY = 32
+_MULTIMAP_CAPACITY = 16
 # The multiplier AutoValue's generated hashCode folds with.
 _AUTO_VALUE_PRIME = 1000003
 _LOAD_FACTOR_NUMERATOR = 3
@@ -115,10 +110,6 @@ def spread(hash_code: int) -> int:
 def hashmap_order(keys: Iterable[str]) -> list[str]:
     """The keys in the order `new HashMap<>().keySet()` would yield them.
 
-    For a map the validator builds itself. A generated table container's `by...IdMap()` is a
-    Guava multimap and starts at a different capacity, so it needs `multimap_order` instead:
-    picking by what upstream constructs is a per-rule question, not a house style.
-
     `keys` must be given in insertion order and must not repeat: within a bucket, order
     follows insertion, so the sequence matters.
     """
@@ -126,16 +117,6 @@ def hashmap_order(keys: Iterable[str]) -> list[str]:
 
 
 def multimap_order(keys: Iterable[str]) -> list[str]:
-    """The keys in the order `Multimaps.asMap(container.by...IdMap())` would yield them.
-
-    The generated table containers index with `ArrayListMultimap.create()`, whose backing map is
-    pre-sized for 12 keys and therefore starts at 32 buckets. The difference from a plain
-    `HashMap` is invisible once a map has grown past it, which is exactly why it survived an
-    audit: every ordering probe in this project used about a thousand keys, and by then both
-    have resized to the same capacity and agree completely. It shows up on a handful of keys,
-    and a report can still reach its 1,000-sample cap on a handful of keys whenever a rule emits
-    many notices per key.
-    """
     return _order(keys, _MULTIMAP_CAPACITY)
 
 
@@ -147,13 +128,6 @@ def long_hash(value: int) -> int:
 
 
 def long_multimap_order(keys: Iterable[int]) -> list[int]:
-    """The keys in the order a `Long`-keyed `ArrayListMultimap` would yield them.
-
-    `StopTimeTravelSpeedValidator` groups trips into `ArrayListMultimap.create()` under a
-    64-bit fingerprint, so the table is the 32-bucket one `multimap_order` models and the hash
-    is `Long.hashCode` rather than `String.hashCode`. Confirmed on a feed of eleven trips
-    whose groups the jar reports in an order that is neither file order nor sorted.
-    """
     table = _Table(_MULTIMAP_CAPACITY)
     for key in keys:
         table.put(key, long_hash(key))
