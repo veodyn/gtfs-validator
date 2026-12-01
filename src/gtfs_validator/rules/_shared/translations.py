@@ -1,25 +1,3 @@
-"""What the `TranslationFieldAndReferenceValidator` codes share.
-
-This is the first rule that reads a table chosen at *runtime*: each translations row names
-its parent in `table_name`, and the parent's key columns decide what else the row must carry.
-
-**The whole feed is the dependency.** The validator is injected with the feed container, not
-with individual tables, so *any* table failing to load skips it. Measured: a feed whose
-stops.txt has a short row reports nothing about a translations row naming `feed_info`, a table
-that loaded perfectly.
-
-**Key column count decides what is expected.** Not the parent's contents, its *schema*:
-
-| Parent key columns | record_id | record_sub_id | Example |
-|---|---|---|---|
-| 0 | forbidden | forbidden | feed_info.txt |
-| 1 | required | forbidden | stops.txt |
-| 2 or more | required | required | stop_times.txt |
-
-A field that is present when forbidden is `translation_unexpected_value`; absent when required
-is `missing_required_field`. Either one stops that row before the reference lookup.
-"""
-
 from __future__ import annotations
 
 import datetime
