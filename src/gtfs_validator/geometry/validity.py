@@ -40,6 +40,7 @@ from gtfs_validator.geometry.predicates import (
     segments_touch_or_overlap,
     shared_points,
 )
+from gtfs_validator.geometry.sweep import cross_pairs, self_pairs
 
 Ring = list[Point]
 Polygon = list[Ring]
@@ -142,18 +143,17 @@ def _self_intersection(ring: Ring) -> str | None:
     reports the crossing case exactly and takes the touch case as a documented risk.
     """
     segments = segments_of(remove_repeated(ring))
+    last = len(segments) - 1
     touch = False
-    for first in range(len(segments)):
-        for second in range(first + 1, len(segments)):
-            adjacent = second == first + 1 or (first == 0 and second == len(segments) - 1)
-            if adjacent:
-                if collinear_overlap(segments[first], segments[second]):
-                    touch = True
-                continue
-            if segments_cross(segments[first], segments[second]):
-                return SELF_INTERSECTION
-            if segments_touch_or_overlap(segments[first], segments[second]):
+    for first, second in self_pairs(segments):
+        if second == first + 1 or (first == 0 and second == last):
+            if collinear_overlap(segments[first], segments[second]):
                 touch = True
+            continue
+        if segments_cross(segments[first], segments[second]):
+            return SELF_INTERSECTION
+        if segments_touch_or_overlap(segments[first], segments[second]):
+            touch = True
     return RING_SELF_INTERSECTION if touch else None
 
 
@@ -164,23 +164,21 @@ def _rings_intersect(first: Ring, second: Ring) -> bool:
     Meeting at single points does not, and is what the interior-connectivity check later
     counts.
     """
-    for left in segments_of(first):
-        for right in segments_of(second):
-            if segments_cross(left, right) or collinear_overlap(left, right):
-                return True
-    return False
+    return any(
+        segments_cross(left, right) or collinear_overlap(left, right)
+        for left, right in cross_pairs(segments_of(first), segments_of(second))
+    )
 
 
 def _touch_points(first: Ring, second: Ring) -> set[Point]:
     """Every isolated point at which two rings meet, for the touch graph."""
     points: set[Point] = set()
-    for left in segments_of(first):
-        for right in segments_of(second):
-            if not segments_touch_or_overlap(left, right):
-                continue
-            points |= shared_points(left, right)
-            points |= {point for point in left if on_segment(point, right)}
-            points |= {point for point in right if on_segment(point, left)}
+    for left, right in cross_pairs(segments_of(first), segments_of(second)):
+        if not segments_touch_or_overlap(left, right):
+            continue
+        points |= shared_points(left, right)
+        points |= {point for point in left if on_segment(point, right)}
+        points |= {point for point in right if on_segment(point, left)}
     return points
 
 
