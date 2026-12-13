@@ -59,13 +59,12 @@ def _walk(feed):
     # `getEntities().isEmpty()` on all four tables. Not a dependency gate: these are tables that
     # loaded correctly and hold nothing, which upstream still refuses to match against. shapes.txt
     # is tested through the grouping so the table is read once.
-    by_shape = shape_points.by_shape(feed)
-    if not by_shape or _is_empty(feed, STOPS) or _is_empty(feed, STOP_TIMES):
+    if not shape_points.shape_order(feed) or _is_empty(feed, STOPS) or _is_empty(feed, STOP_TIMES):
         return
     stops = stop_coordinates.stops_by_id(feed)
     route_types = _route_types(feed)
 
-    for shape_id, rows in by_shape.items():
+    for shape_id, rows in shape_points.by_shape(feed):
         # Streamed, not collected. A feed where every trip names the same shape would put the whole
         # of trips.txt in memory, and one where every trip names none would too. `ShapePoints` is
         # built lazily on the first trip for the same reason: a feed carrying many unused shapes
