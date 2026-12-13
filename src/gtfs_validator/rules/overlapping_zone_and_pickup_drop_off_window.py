@@ -37,6 +37,7 @@ from gtfs_validator.rules.registry import file_rule
 CODE = "overlapping_zone_and_pickup_drop_off_window"
 GEOJSON = "locations.geojson"
 STOP_TIMES = "stop_times.txt"
+TRIP_ID = "trip_id"
 LOCATION_ID = "location_id"
 START = "start_pickup_drop_off_window"
 END = "end_pickup_drop_off_window"
@@ -67,8 +68,13 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
     if feed.is_missing(STOP_TIMES) or feed.is_missing(GEOJSON):
         return
     zones = _zones(feed)
+    flex_trips = set(feed.distinct_in_file_order(STOP_TIMES, TRIP_ID, require=LOCATION_ID))
+    if not flex_trips:
+        return
     for trip_id in multimap_order(stop_time_trips.trip_ids(feed)):
-        rows = stop_time_trips.rows_for_trip(feed, trip_id)
+        if trip_id not in flex_trips:
+            continue
+        rows = [row for row in stop_time_trips.rows_for_trip(feed, trip_id) if _has_required(row)]
         for index, first in enumerate(rows):
             for second in rows[index + 1 :]:
                 if _reportable(first, second, zones):
@@ -98,10 +104,14 @@ def _zones(feed) -> dict[str, list]:
     return zones
 
 
+def _has_required(row: dict) -> bool:
+    return all(row.get(field) is not None for field in REQUIRED)
+
+
 def _reportable(first: dict, second: dict, zones: dict[str, list]) -> bool:
-    if not _types_allow(first, second):
+    if not (_has_required(first) and _has_required(second)):
         return False
-    if any(row.get(field) is None for row in (first, second) for field in REQUIRED):
+    if not _types_allow(first, second):
         return False
     if first[LOCATION_ID] == second[LOCATION_ID]:
         return False
