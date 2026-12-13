@@ -37,9 +37,12 @@ CODE = "transfer_with_suspicious_mid_trip_in_seat"
 def check(feed, ctx: Context) -> Iterator[Notice]:
     if feed.dependency_failed(STOPS) or feed.dependency_failed(STOP_TIMES):
         return
+    transfers = in_seat_transfers(feed)
+    if not transfers:
+        return
     known_stops = {row["stop_id"] for row in feed.rows(STOPS) if row.get("stop_id") is not None}
     ends = trip_ends(feed)
-    for transfer in in_seat_transfers(feed):
+    for transfer in transfers:
         for direction in DIRECTIONS:
             stop_id = transfer.get(direction.stop_field)
             trip_id = transfer.get(direction.trip_field)

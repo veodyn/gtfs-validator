@@ -35,34 +35,32 @@ DISTANCE = "shape_dist_traveled"
 SEQUENCE = "shape_pt_sequence"
 LATITUDE = "shape_pt_lat"
 LONGITUDE = "shape_pt_lon"
-_CACHE_KEY = "shape_points.by_shape"
+_CACHE_KEY = "shape_points.shape_order"
 
 
-def by_shape(feed) -> dict[str, list[dict]]:
-    """Each shape's points in `shape_pt_sequence` order, keyed in HashMap order.
-
-    A point with no sequence is dropped: the column is required, so such a row failed typing
-    and upstream never sees it.
-    """
+def shape_order(feed) -> list[str]:
     cached = feed.cache.get(_CACHE_KEY)
     if cached is not None:
         return cached
-    grouped: dict[str, list[dict]] = {}
-    for row in feed.rows(SHAPES):
-        shape_id, sequence = row.get("shape_id"), row.get(SEQUENCE)
-        if shape_id is None or sequence is None:
-            continue
-        grouped.setdefault(shape_id, []).append(row)
-    for points in grouped.values():
-        points.sort(key=lambda row: (row[SEQUENCE], row["_row_number"]))
-    ordered = {shape_id: grouped[shape_id] for shape_id in multimap_order(grouped)}
+    ordered = multimap_order(feed.distinct_in_file_order(SHAPES, "shape_id", require=SEQUENCE))
     feed.cache[_CACHE_KEY] = ordered
     return ordered
 
 
+def shape_points(feed, shape_id: str) -> list[dict]:
+    points = [row for row in feed.rows_where(SHAPES, "shape_id", shape_id) if row.get(SEQUENCE) is not None]
+    points.sort(key=lambda row: (row[SEQUENCE], row["_row_number"]))
+    return points
+
+
+def by_shape(feed) -> Iterator[tuple[str, list[dict]]]:
+    for shape_id in shape_order(feed):
+        yield shape_id, shape_points(feed, shape_id)
+
+
 def measured_pairs(feed) -> Iterator[tuple[dict, dict]]:
     """Consecutive point pairs, in report order, where both carry a `shape_dist_traveled`."""
-    for points in by_shape(feed).values():
+    for _, points in by_shape(feed):
         for index in range(1, len(points)):
             previous, current = points[index - 1], points[index]
             if previous.get(DISTANCE) is None or current.get(DISTANCE) is None:
