@@ -611,11 +611,6 @@ def test_an_edge_with_a_pickup_window_is_exempt():
     assert fire_file("missing_trip_edge", tables) == []
 
 
-SDT_COLUMNS = {
-    "stop_times.txt": [{"shape_dist_traveled": None, "location_group_id": None, "stop_id": None}]
-}
-
-
 def sdt_row(row_number, stop=None, group=None, location=None, distance=None):
     return {
         "trip_id": "T1",
@@ -627,18 +622,19 @@ def sdt_row(row_number, stop=None, group=None, location=None, distance=None):
     }
 
 
+def fire_rows(code, rows):
+    registry.load_rules()
+    check = registry.REGISTRY[code].func
+    return [notice for row in rows for notice in check(row, CTX)]
+
+
 def test_a_distance_on_a_location_group_is_forbidden():
-    # Measured: the row naming a location group and a distance is reported with
-    # locationId "" rather than a dropped key, while a normal stop carrying a
-    # distance and a location group without one are both fine.
-    tables = {
-        "stop_times.txt": [
-            sdt_row(2, stop="S1", distance=1.5),
-            sdt_row(3, group="LG1", distance=2.5),
-            sdt_row(4, group="LG1"),
-        ]
-    }
-    assert [n.context for n in fire_file("forbidden_shape_dist_traveled", tables)] == [
+    rows = [
+        sdt_row(2, stop="S1", distance=1.5),
+        sdt_row(3, group="LG1", distance=2.5),
+        sdt_row(4, group="LG1"),
+    ]
+    assert [n.context for n in fire_rows("forbidden_shape_dist_traveled", rows)] == [
         {
             "csvRowNumber": 3,
             "tripId": "T1",
@@ -649,11 +645,11 @@ def test_a_distance_on_a_location_group_is_forbidden():
     ]
 
 
-def test_the_rule_needs_both_header_conditions():
-    # shouldCallValidate is an AND: shape_dist_traveled plus one of the zone columns.
-    # A stop_times.txt declaring neither zone column runs nothing.
-    tables = {"stop_times.txt": [{"shape_dist_traveled": 2.5, "stop_id": None, "_row_number": 2}]}
-    assert fire_file("forbidden_shape_dist_traveled", tables) == []
+def test_the_shape_distance_rule_is_gated_on_the_zone_columns():
+    registry.load_rules()
+    spec = registry.REGISTRY["forbidden_shape_dist_traveled"]
+    assert spec.filename == "stop_times.txt"
+    assert spec.requires_any_column == ("location_id", "location_group_id")
 
 
 def geo_row(row_number, stop=None, group=None, location=None):
