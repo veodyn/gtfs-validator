@@ -7,7 +7,7 @@ import pytest
 from fakefeed import FakeFeed
 from gtfs_validator.context import Context
 from gtfs_validator.rules import registry
-from gtfs_validator.rules._shared import in_seat, shape_points
+from gtfs_validator.rules._shared import shape_points
 
 CTX = Context(date=datetime.date(2026, 7, 25), country_code="US")
 
@@ -26,6 +26,10 @@ class CountingFeed(FakeFeed):
     def rows_where(self, filename, column, value):
         self.keyed_reads.append(value)
         return super().rows_where(filename, column, value)
+
+    def rows_for_keys(self, filename, column, values):
+        self.keyed_reads.extend(values)
+        return super().rows_for_keys(filename, column, values)
 
 
 def point(row, shape_id, sequence, distance=0.0):
@@ -90,4 +94,5 @@ def test_trip_ends_is_not_built_without_an_in_seat_transfer(transfers):
     feed = CountingFeed(tables, forbidden=frozenset({"stop_times.txt"}))
     rule = registry.FILE_REGISTRY["transfer_with_suspicious_mid_trip_in_seat"].func
     assert list(rule(feed, CTX)) == []
-    assert in_seat._CACHE_KEY not in feed.cache
+    assert feed.keyed_reads == []
+    assert feed.cache == {}

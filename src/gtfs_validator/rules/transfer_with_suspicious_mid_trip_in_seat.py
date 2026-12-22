@@ -41,18 +41,15 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
     if not transfers:
         return
     known_stops = {row["stop_id"] for row in feed.rows(STOPS) if row.get("stop_id") is not None}
-    ends = trip_ends(feed)
+    ends = trip_ends(feed, _named_stops_by_trip(transfers, known_stops))
     for transfer in transfers:
         for direction in DIRECTIONS:
-            stop_id = transfer.get(direction.stop_field)
-            trip_id = transfer.get(direction.trip_field)
+            stop_id = transfer.get(direction.stop_field) or ""
+            trip_id = transfer.get(direction.trip_field) or ""
             entry = ends.get(trip_id)
-            if stop_id is None or stop_id not in known_stops:
+            if entry is None or stop_id not in entry.visited_named_stop_ids:
                 continue
-            if entry is None or stop_id not in entry[2]:
-                continue
-            first, last, _ = entry
-            expected = last if direction.wants_last else first
+            expected = entry.last_stop_id if direction.wants_last else entry.first_stop_id
             if stop_id == expected:
                 continue
             yield Notice(
@@ -60,9 +57,20 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
                 Severity.WARNING,
                 {
                     "csvRowNumber": transfer["_row_number"],
-                    "stopIdFieldName": direction.stop_field,
-                    "stopId": stop_id,
                     "tripIdFieldName": direction.trip_field,
                     "tripId": trip_id,
+                    "stopIdFieldName": direction.stop_field,
+                    "stopId": stop_id,
                 },
             )
+
+
+def _named_stops_by_trip(transfers: list[dict], known_stops: set[str]) -> dict[str, set[str]]:
+    named: dict[str, set[str]] = {}
+    for transfer in transfers:
+        for direction in DIRECTIONS:
+            stop_id = transfer.get(direction.stop_field) or ""
+            trip_id = transfer.get(direction.trip_field) or ""
+            if stop_id in known_stops:
+                named.setdefault(trip_id, set()).add(stop_id)
+    return named

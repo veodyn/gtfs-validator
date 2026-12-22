@@ -10,6 +10,9 @@ transfer's per-direction fields, the stop it names, and the trip's first and las
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import NamedTuple
+
+from gtfs_validator.rules._shared.stop_time_trips import stream_in_order
 
 FILENAME = "transfers.txt"
 STOPS = "stops.txt"
@@ -17,7 +20,6 @@ STOP_TIMES = "stop_times.txt"
 
 # GtfsTransferType.IN_SEAT_TRANSFER_ALLOWED and IN_SEAT_TRANSFER_NOT_ALLOWED.
 IN_SEAT_TYPES = (4, 5)
-_CACHE_KEY = "in_seat.trip_ends"
 
 
 @dataclass(frozen=True)
@@ -43,42 +45,18 @@ def in_seat_transfers(feed) -> list[dict]:
     return [row for row in feed.rows(FILENAME) if row.get("transfer_type") in IN_SEAT_TYPES]
 
 
-def trip_ends(feed) -> dict[str, tuple[str | None, str | None, set[str]]]:
-    """Per trip: its first stop, its last stop, and every stop it calls at.
+class TripEnds(NamedTuple):
+    first_stop_id: str
+    last_stop_id: str
+    visited_named_stop_ids: set[str]
 
-    Ordered by stop_sequence, because that is the order the container yields and the whole question
-    is which stop comes first and last. The set is what decides whether the check applies at all:
-    upstream skips a transfer whose stop the trip never visits, leaving it to the trip-reference
-    validator.
 
-    Three values per trip rather than the trip's stop times, which is smaller but **not** bounded by
-    trips: the stop set grows with the number of distinct trip-stop pairs, and `in_seat_transfers`
-    materialises every in-seat transfer besides. Saying "bounded by trips" was wrong. A feed with
-    long trips holds one entry per stop visited, so this is the aggregate to revisit first if the
-    scale harness ever moves.
-    """
-    cached = feed.cache.get(_CACHE_KEY)
-    if cached is not None:
-        return cached
-    best: dict[str, tuple[tuple[int, int], tuple[int, int], str, str, set[str]]] = {}
-    for row in feed.rows(STOP_TIMES):
-        trip_id, stop_id = row.get("trip_id"), row.get("stop_id")
-        if trip_id is None or stop_id is None:
+def trip_ends(feed, named_stops_by_trip: dict[str, set[str]]) -> dict[str, TripEnds]:
+    ends: dict[str, TripEnds] = {}
+    for trip_id, rows in stream_in_order(feed, named_stops_by_trip):
+        if not rows:
             continue
-        key = (row.get("stop_sequence") or 0, row["_row_number"])
-        entry = best.get(trip_id)
-        if entry is None:
-            best[trip_id] = (key, key, stop_id, stop_id, {stop_id})
-            continue
-        low, high, first, last, visited = entry
-        visited.add(stop_id)
-        if key < low:
-            low, first = key, stop_id
-        if key > high:
-            high, last = key, stop_id
-        best[trip_id] = (low, high, first, last, visited)
-    ends = {
-        trip_id: (first, last, visited) for trip_id, (_, _, first, last, visited) in best.items()
-    }
-    feed.cache[_CACHE_KEY] = ends
+        stop_ids = [row.get("stop_id") or "" for row in rows]
+        visited = named_stops_by_trip[trip_id].intersection(stop_ids)
+        ends[trip_id] = TripEnds(stop_ids[0], stop_ids[-1], visited)
     return ends

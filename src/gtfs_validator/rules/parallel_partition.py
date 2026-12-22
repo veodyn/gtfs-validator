@@ -22,12 +22,6 @@ RULES_SHARING_ONE_DERIVATION = (
         "unused_trip",
     ),
     (
-        "transfer_with_invalid_stop_location_type",
-        "transfer_with_suspicious_mid_trip_in_seat",
-        "transfer_with_invalid_trip_and_stop",
-        "transfer_with_invalid_trip_and_route",
-    ),
-    (
         "big_gap_in_service",
         "future_calendar",
         "feed_valid_beyond_total_service_window",
@@ -87,7 +81,6 @@ SLOWEST_FIRST_ON_REAL_FEEDS = (
     "trip_headsign_matches_intermediate_stop",
     "block_trips_with_overlapping_stop_times",
     "duplicate_trips",
-    "transfer_with_suspicious_mid_trip_in_seat",
     "trip_distance_exceeds_shape_distance",
     "trip_distance_exceeds_shape_distance_below_threshold",
     "trip_with_shape_dist_traveled_but_no_shape_distances",
