@@ -10,6 +10,7 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+from gtfs_validator.archiveorder import ArchiveOrderedNotices
 from gtfs_validator.conditional_files import check_conditional_files
 from gtfs_validator.container import open_feed
 from gtfs_validator.context import Context
@@ -76,6 +77,7 @@ def run_validation(
     tracker.input_ready()
 
     schemas = load_schemas()
+    ordered = ArchiveOrderedNotices(notices, feed.entry_of)
     facts: FeedFacts | None = None
     try:
         feed.walk(notices)
@@ -90,9 +92,9 @@ def run_validation(
             FeedStore.open(Path(work) / "feed.sqlite") as store,
         ):
             loads = load_tables(
-                feed, path, schemas, store, notices, system_errors, country_code, threads
+                feed, path, schemas, store, ordered, system_errors, country_code, threads
             )
-            check_indexes(store, schemas, notices, loads)
+            check_indexes(store, schemas, ordered, loads)
             tracker.lap(PHASE_LOAD_TABLES)
             if register is not None:
                 register.register("load_tables")
@@ -111,8 +113,8 @@ def run_validation(
             # tables it was handed. Canonical names, so a feed spelling a table
             # Agency.txt reaches the rules as agency.txt.
             present = frozenset(feed.entry_of)
-            check_conditional_files(FeedView(store, loads, present), notices)
-            _run(store, work, notices, ctx, loads, present, system_errors, threads)
+            check_conditional_files(FeedView(store, loads, present), ordered)
+            _run(store, work, ordered, ctx, loads, present, system_errors, threads)
             tracker.lap(PHASE_MULTI_FILE_VALIDATORS)
             if register is not None:
                 register.register("run_rules")
@@ -135,6 +137,7 @@ def run_validation(
             raise
         _system_error(system_errors, str(path), exc)
     finally:
+        ordered.release()
         feed.close()
     return (facts, True)
 

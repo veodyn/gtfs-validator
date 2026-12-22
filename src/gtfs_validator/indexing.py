@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from gtfs_validator.notices import Notice, NoticeContainer, Severity
+from gtfs_validator.notices import LoadPlace, LoadStage, Notice, NoticeContainer, Severity
 from gtfs_validator.schema import FieldType, TableSchema
 from gtfs_validator.store import ROW_NUMBER_COLUMN, FeedStore, quote_identifier
 from gtfs_validator.table_status import TableLoad
@@ -160,6 +160,7 @@ def _check_duplicate_keys(store: FeedStore, schema: TableSchema, notices: Notice
                 _duplicate_context(
                     schema, key_values, offender["first_row"], offender["row_number"]
                 ),
+                LoadPlace(schema.filename, LoadStage.INDEX),
             )
         )
 
@@ -174,6 +175,7 @@ def _check_cardinality(store: FeedStore, schema: TableSchema, notices: NoticeCon
                 "more_than_one_entity",
                 Severity.WARNING,
                 {"filename": schema.filename, "entityCount": count},
+                LoadPlace(schema.filename, LoadStage.INDEX),
             )
         )
 

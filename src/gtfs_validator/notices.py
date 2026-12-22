@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from enum import IntEnum
+from enum import Enum, IntEnum, auto
+from typing import NamedTuple
 
 
 class Severity(IntEnum):
@@ -19,16 +20,36 @@ class Severity(IntEnum):
     ERROR = 2
 
 
+class LoadStage(Enum):
+    PARSE = auto()
+    ENTITY = auto()
+    INDEX = auto()
+    TABLE = auto()
+
+
+class LoadPlace(NamedTuple):
+    filename: str
+    stage: LoadStage
+
+
 @dataclass(frozen=True, slots=True)
 class Notice:
     code: str
     severity: Severity
     context: dict[str, object] = field(default_factory=dict)
+    place: LoadPlace | None = field(default=None, compare=False)
 
     @property
     def mapping_key(self) -> str:
         """Upstream groups and sorts notices by code concatenated with the ordinal."""
         return f"{self.code}{self.severity.value}"
+
+    @property
+    def retention_key(self) -> RetentionKey:
+        return self.mapping_key if self.place is None else (self.mapping_key, self.place)
+
+
+RetentionKey = str | tuple[str, LoadPlace]
 
 
 MAX_TOTAL_NOTICES = 200_000
@@ -54,7 +75,7 @@ class NoticeContainer:
         self.max_exports_per_type = max_exports_per_type
         self._notices: list[Notice] = []
         self._counts: dict[str, int] = {}
-        self._retained: dict[str, int] = {}
+        self._retained: dict[RetentionKey, int] = {}
         self._has_errors = False
         self._has_warnings = False
         self._error_count = 0
@@ -68,16 +89,19 @@ class NoticeContainer:
             self._has_warnings = True
 
         self._counts[key] = self._counts.get(key, 0) + 1
-        if self._claim_retention(key):
-            self._notices.append(notice)
+        if self._claim_retention(key if notice.place is None else (key, notice.place)):
+            self._retain(notice)
 
-    def _claim_retention(self, mapping_key: str) -> bool:
-        retained = self._retained.get(mapping_key, 0)
+    def _retain(self, notice: Notice) -> None:
+        self._notices.append(notice)
+
+    def _claim_retention(self, retention_key: RetentionKey) -> bool:
+        retained = self._retained.get(retention_key, 0)
         if retained >= self.max_per_type:
             return False
         if retained > 0 and len(self._notices) >= self.max_total:
             return False
-        self._retained[mapping_key] = retained + 1
+        self._retained[retention_key] = retained + 1
         return True
 
     def observe_dropped(self, mapping_key: str, severity: Severity, count: int = 1) -> None:
@@ -93,11 +117,20 @@ class NoticeContainer:
             self.add(notice)
 
     def merge(self, other: NoticeContainer) -> None:
-        for key, count in other._counts.items():
-            self._counts[key] = self._counts.get(key, 0) + count
+        self._tally(other)
         for notice in other._notices:
             if self._claim_retention(notice.mapping_key):
                 self._notices.append(notice)
+
+    def merge_at(self, place: LoadPlace, other: NoticeContainer) -> None:  # noqa: ARG002
+        self.merge(other)
+
+    def empty_with_same_caps(self) -> NoticeContainer:
+        return NoticeContainer(self.max_total, self.max_per_type, self.max_exports_per_type)
+
+    def _tally(self, other: NoticeContainer) -> None:
+        for key, count in other._counts.items():
+            self._counts[key] = self._counts.get(key, 0) + count
         self._has_errors = self._has_errors or other._has_errors
         self._has_warnings = self._has_warnings or other._has_warnings
         self._error_count += other._error_count

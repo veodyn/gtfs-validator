@@ -26,7 +26,7 @@ from pathlib import Path
 
 from gtfs_validator.context import Context
 from gtfs_validator.error_ids import carry
-from gtfs_validator.notices import NoticeContainer
+from gtfs_validator.notices import LoadPlace, LoadStage, NoticeContainer
 from gtfs_validator.rules.feedview import DependencyFailed, FeedView
 from gtfs_validator.rules.parallel_partition import (
     HOT_INDEXES,
@@ -210,8 +210,9 @@ def run_rules_parallel(
     # their original positions.
     for key in sorted(merged_ranges):
         table_notices, failures = merged_ranges[key]
-        for notice in table_notices:
-            notices.add(notice)
+        found = notices.empty_with_same_caps()
+        found.add_all(table_notices)
+        notices.merge_at(LoadPlace(key[0], LoadStage.ENTITY), found)
         for spec, exc in failures:
             _report_failure(system_errors, spec, exc)
     for spec in file_rules():

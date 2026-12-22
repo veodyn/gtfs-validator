@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from gtfs_validator.context import Context
-from gtfs_validator.notices import Notice, Severity
+from gtfs_validator.notices import LoadPlace, LoadStage, Notice, Severity
 from gtfs_validator.rules._shared.lat_lon import LAT_LON_TABLES, suspicious_rows
 from gtfs_validator.rules.registry import file_rule
 
@@ -28,4 +28,4 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
             feed, filename, latitude_field, longitude_field, key_field
         ):
             if code == CODE:
-                yield Notice(CODE, Severity.ERROR, context)
+                yield Notice(CODE, Severity.ERROR, context, LoadPlace(filename, LoadStage.ENTITY))

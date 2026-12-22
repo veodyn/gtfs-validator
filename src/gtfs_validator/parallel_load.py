@@ -4,8 +4,8 @@ Each worker process reopens the archive from its path, parses and types its shar
 tables with the exact sequential code (`loading._load_table`), writes rows into its
 own temporary SQLite file, and returns per-table results. The main process copies
 tables across with `ATTACH` and `INSERT ... SELECT`, which moves rows at C speed
-without pickling any of them, and then replays each table's notices through the real
-container's `add` in canonical file-visit order.
+without pickling any of them, and then replays each table's notices in canonical
+file-visit order.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from gtfs_validator.loading import (
     is_unopenable_member,
 )
 from gtfs_validator.loadops import _RecordingContainer, _replay
-from gtfs_validator.notices import NoticeContainer
+from gtfs_validator.notices import LoadPlace, LoadStage, NoticeContainer
 from gtfs_validator.schema import load_schemas
 from gtfs_validator.split_load import merge_ops, split_worker
 from gtfs_validator.store import FeedStore
@@ -233,7 +233,9 @@ def load_tables_parallel(
         if name not in merged:
             continue
         load, ops, failure = merged[name]
-        _replay(notices, ops)
+        found = notices.empty_with_same_caps()
+        _replay(found, ops)
+        notices.merge_at(LoadPlace(name, LoadStage.PARSE), found)
         if failure is None:
             loads[name] = load
         elif is_unopenable_member(failure):

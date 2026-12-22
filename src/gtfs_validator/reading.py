@@ -40,7 +40,7 @@ from gtfs_validator.loading import (
     abort_loading,
     is_unopenable_member,
 )
-from gtfs_validator.notices import NoticeContainer
+from gtfs_validator.notices import LoadPlace, LoadStage, NoticeContainer
 from gtfs_validator.rules.feedview import FeedView
 from gtfs_validator.schema import load_schemas
 from gtfs_validator.store import FeedStore
@@ -101,8 +101,9 @@ def load_tables(
             schema = schemas.get(filename)
             if schema is None:
                 continue  # unknown_file already fired in stage 1
+            found = notices.empty_with_same_caps()
             try:
-                loads[filename] = _load_table(feed, schema, store, notices, country_code)
+                loads[filename] = _load_table(feed, schema, store, found, country_code)
             except Exception as exc:  # noqa: BLE001 - reported, not swallowed
                 # The loader raised partway through, so the store may hold a
                 # prefix of this table. Drop it: indexing a half-loaded table
@@ -113,17 +114,22 @@ def load_tables(
                     unopenable.append(filename)
                 else:
                     _system_error(system_errors, filename, exc)
+            finally:
+                notices.merge_at(LoadPlace(filename, LoadStage.PARSE), found)
     # locations.geojson is not a .txt table, so it is loaded on its own path. Its
     # TableLoad joins the same map, so a file that ends UNPARSABLE_ROWS looks
     # empty to a file rule exactly as a CSV table in that state does.
     if GEOJSON_FILE in feed.entry_of and (wanted is None or GEOJSON_FILE in wanted):
+        found = notices.empty_with_same_caps()
         try:
-            loads[GEOJSON_FILE] = _load_geojson(feed, notices, store)
+            loads[GEOJSON_FILE] = _load_geojson(feed, found, store)
         except Exception as exc:  # noqa: BLE001 - reported, not swallowed
             if is_unopenable_member(exc):
                 unopenable.append(GEOJSON_FILE)
             else:
                 _system_error(system_errors, GEOJSON_FILE, exc)
+        finally:
+            notices.merge_at(LoadPlace(GEOJSON_FILE, LoadStage.PARSE), found)
     if unopenable:
         raise abort_loading(unopenable)
     store.declare_loaded_columns(loads)

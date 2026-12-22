@@ -25,7 +25,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from gtfs_validator.context import Context
-from gtfs_validator.notices import Notice, Severity
+from gtfs_validator.notices import LoadPlace, LoadStage, Notice, Severity
 from gtfs_validator.rules._shared.agency_consistency import FILENAME as AGENCY_FILE
 from gtfs_validator.rules._shared.agency_consistency import agencies
 from gtfs_validator.rules._shared.conditional_agency_id import AGENCY_ID, rows_missing_agency_id
@@ -42,11 +42,14 @@ MOBILE_APP = 4
 NAMED_TYPES = (TRANSIT_CARD, MOBILE_APP)
 
 
-def _notice(filename: str, row_number: int, field_name: str) -> Notice:
+def _notice(
+    filename: str, row_number: int, field_name: str, stage: LoadStage | None = None
+) -> Notice:
     return Notice(
         CODE,
         Severity.WARNING,
         {"filename": filename, "csvRowNumber": row_number, "fieldName": field_name},
+        None if stage is None else LoadPlace(filename, stage),
     )
 
 
@@ -57,18 +60,18 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
     for row in feed.entity_rows(FARE_MEDIA_FILE):
         # `!entity.hasFareMediaName()`, so an empty name counts as named.
         if row.get("fare_media_type") in NAMED_TYPES and row.get("fare_media_name") is None:
-            yield _notice(FARE_MEDIA_FILE, row["_row_number"], "fare_media_name")
+            yield _notice(FARE_MEDIA_FILE, row["_row_number"], "fare_media_name", LoadStage.ENTITY)
 
     for row in feed.entity_rows(PATHWAYS):
         for field in missing_recommended_fields(row):
-            yield _notice(PATHWAYS, row["_row_number"], field)
+            yield _notice(PATHWAYS, row["_row_number"], field, LoadStage.ENTITY)
 
     if feed.dependency_failed(AGENCY_FILE):
         return
     rows = agencies(feed)
     # `!agency.hasAgencyId()` again, the recommended half of the same condition.
     if len(rows) == 1 and rows[0].get("agency_id") is None:
-        yield _notice(AGENCY_FILE, rows[0]["_row_number"], "agency_id")
+        yield _notice(AGENCY_FILE, rows[0]["_row_number"], "agency_id", LoadStage.TABLE)
 
     # RouteAgencyIdValidator and FareAttributeAgencyIdValidator, the third and fourth emitters
     # of this code. With one agency an absent agency_id is a recommendation; with several it is
