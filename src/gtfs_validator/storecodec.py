@@ -8,6 +8,7 @@ or streaming. `store` keeps the database.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from decimal import Decimal
 
 from gtfs_validator.error_ids import AppError, ErrorIds
@@ -30,6 +31,13 @@ def quote_identifier(name: str) -> str:
             {"identifier": name},
         )
     return f'"{name}"'
+
+
+def insert_statement(filename: str, columns: Sequence[str]) -> str:
+    names = [ROW_NUMBER_COLUMN, *columns]
+    placeholders = ", ".join("?" * len(names))
+    quoted = ", ".join(quote_identifier(name) for name in names)
+    return f"INSERT INTO {quote_identifier(filename)} ({quoted}) VALUES ({placeholders})"  # noqa: S608
 
 
 # SQLite storage class per field type. TIME is seconds since midnight and DATE is

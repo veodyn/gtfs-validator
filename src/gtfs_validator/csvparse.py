@@ -10,11 +10,13 @@ import csv
 import re
 from collections.abc import Iterable, Iterator
 
-from gtfs_validator.columncap import (
-    DEFAULT_MAX_CHARS_PER_COLUMN,
-    ColumnCapScanner,
-    truncate_header,
+from gtfs_validator.cleanbatches import (
+    MAX_ROW_NUMBER,
+    CleanBatch,
+    HeaderTyper,
+    clean_batches,
 )
+from gtfs_validator.columncap import DEFAULT_MAX_CHARS_PER_COLUMN, truncate_header
 from gtfs_validator.csvheader import check_header
 from gtfs_validator.csvquoting import (
     RowText,
@@ -23,8 +25,8 @@ from gtfs_validator.csvquoting import (
     univocity_values,
 )
 from gtfs_validator.javaio import JavaStreamError
-from gtfs_validator.javareader import UnivocityInput, fill_lines
-from gtfs_validator.javatext import trim, utf16_length
+from gtfs_validator.javareader import FillLines, UnivocityInput
+from gtfs_validator.javatext import utf16_length
 from gtfs_validator.lineendings import LineEndingInspector
 from gtfs_validator.notices import Notice, NoticeContainer, Severity
 from gtfs_validator.parsefailure import (
@@ -33,14 +35,14 @@ from gtfs_validator.parsefailure import (
     ReadFailure,
     unreadable_head_notice,
 )
+from gtfs_validator.rowlookahead import ParseStop, Record, fetched_one_ahead, is_skipped_line
+from gtfs_validator.skippingscanner import SkippingScanner
 from gtfs_validator.table_status import TableLoad, TableStatus
 
-MAX_ROW_NUMBER = 1_000_000_000
 BARE_CARRIAGE_RETURNS = re.compile(r"(?<!\r)\r+(?![\r\n])")
 CARRIAGE_RETURN_STANDIN = "\ud800"
 
 Row = dict[str, object]
-Record = tuple[list[str], str]
 
 
 def _lines_in(text: str) -> int:
@@ -50,16 +52,6 @@ def _lines_in(text: str) -> int:
     terminated, so the terminator count alone is short by one there.
     """
     return text.count("\n") + (0 if text.endswith("\n") else 1)
-
-
-def _is_skipped_line(text: str) -> bool:
-    """Whether univocity's skipEmptyLines drops this line before it is a row at all.
-
-    A line with nothing left after trimming, which covers a blank one and a whitespace-only one.
-    The exception is upstream's own: a whitespace line that ends the file *without* a terminator
-    reaches the parser as a row of one empty column, and `empty_row` exists to describe it.
-    """
-    return not trim(text) and text.endswith("\n")
 
 
 def _with_bare_carriage_returns_shielded(lines: Iterable[str]) -> Iterator[str]:
@@ -85,45 +77,6 @@ def _records(reader: Iterator[list[str]], source: RowText) -> Iterator[Record]:
         yield values, text
 
 
-class _ParseStop:
-    def __init__(self) -> None:
-        self.units: int | None = None
-
-
-def _fetched_one_ahead(
-    records: Iterator[Record],
-    filename: str,
-    notices: NoticeContainer,
-    load: TableLoad,
-    stop: _ParseStop,
-    header: list[str],
-    cap: int,
-    one_ahead: bool,
-) -> Iterator[Record]:
-    pending: Record | None = None
-    records_before = 0
-    while True:
-        try:
-            following = next(records)
-        except StopIteration:
-            if pending is not None:
-                yield pending
-            return
-        except ParseFailure as failure:
-            notices.add(failure.notice(filename, ParserState(records_before, header, cap)))
-            load.fail(TableStatus.UNPARSABLE_ROWS)
-            stop.units = failure.stop_units
-            return
-        if pending is not None:
-            yield pending
-        if not _is_skipped_line(following[1]):
-            records_before += 1
-        pending = following
-        if not one_ahead:
-            yield pending
-            pending = None
-
-
 def parse_table(
     feed,
     filename: str,
@@ -135,7 +88,8 @@ def parse_table(
     max_chars_per_column: int = DEFAULT_MAX_CHARS_PER_COLUMN,
     stop_on_header_errors: bool = True,
     lenient_quotes: bool = False,
-) -> Iterator[Row]:
+    header_typer: HeaderTyper | None = None,
+) -> Iterator[Row | CleanBatch]:
     """Stream one table's rows as text, reporting header and row-shape problems.
 
     `stop_on_header_errors` is what `CsvFileLoader` does and what every caller in
@@ -145,7 +99,7 @@ def parse_table(
     and withholding the rows is the one thing it must never do.
     """
     load = load if load is not None else TableLoad()
-    stop = _ParseStop()
+    stop = ParseStop()
     with feed.open_table(filename) as raw:
         source = UnivocityInput(raw, LineEndingInspector())
         try:
@@ -163,6 +117,7 @@ def parse_table(
                 max_chars_per_column,
                 stop_on_header_errors,
                 lenient_quotes,
+                header_typer,
             )
         finally:
             finding = source.line_ending_finding(stop.units)
@@ -187,16 +142,18 @@ def _parsed_rows(
     filename: str,
     notices: NoticeContainer,
     load: TableLoad,
-    stop: _ParseStop,
+    stop: ParseStop,
     required_columns: Iterable[str],
     recommended_columns: Iterable[str],
     known_columns: Iterable[str],
     max_chars_per_column: int,
     stop_on_header_errors: bool,
     lenient_quotes: bool,
-) -> Iterator[Row]:
-    scanner = ColumnCapScanner(max_chars_per_column, lenient_quotes, stream.fill_starts)
-    source = RowText(scanner.scan(fill_lines(stream)))
+    header_typer: HeaderTyper | None,
+) -> Iterator[Row | CleanBatch]:
+    scanner = SkippingScanner(max_chars_per_column, lenient_quotes, stream.fill_starts)
+    lines = FillLines(stream)
+    source = RowText(scanner.scan(lines))
     records = _records(csv.reader(_with_bare_carriage_returns_shielded(source)), source)
     line_number = 0
     header_units = 0
@@ -205,7 +162,7 @@ def _parsed_rows(
             raw_header, header_text = next(records)
             line_number += _lines_in(header_text)
             header_units += utf16_length(header_text)
-            if not _is_skipped_line(header_text):
+            if not is_skipped_line(header_text):
                 break
     except StopIteration:
         load.fail(TableStatus.EMPTY_FILE)
@@ -235,7 +192,7 @@ def _parsed_rows(
             stop.units = header_units
         return
 
-    for raw_values, row_text in _fetched_one_ahead(
+    for record in fetched_one_ahead(
         records,
         filename,
         notices,
@@ -244,7 +201,13 @@ def _parsed_rows(
         header,
         max_chars_per_column,
         one_ahead=not lenient_quotes,
+        batches=clean_batches(lines, scanner, header, header_typer),
     ):
+        if isinstance(record, CleanBatch):
+            line_number += record.row_count
+            yield record
+            continue
+        raw_values, row_text = record
         line_number += _lines_in(row_text)
         row_number = line_number
         values = univocity_values(raw_values, row_text)
@@ -261,7 +224,7 @@ def _parsed_rows(
         if len(values) == 0:
             continue
         if len(values) == 1 and values[0] == "":
-            if _is_skipped_line(row_text):
+            if is_skipped_line(row_text):
                 continue
             notices.add(
                 Notice(
@@ -287,9 +250,13 @@ def _parsed_rows(
             load.fail(TableStatus.UNPARSABLE_ROWS)
             continue
 
-        row: Row = {"_row_number": row_number}
-        for field, value in zip(header, values, strict=False):
-            if field == "":
-                continue
-            row[field] = value
-        yield row
+        yield _named_row(header, values, row_number)
+
+
+def _named_row(header: list[str], values: list[str], row_number: int) -> Row:
+    row: Row = {"_row_number": row_number}
+    for field, value in zip(header, values, strict=False):
+        if field == "":
+            continue
+        row[field] = value
+    return row

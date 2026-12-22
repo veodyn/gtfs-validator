@@ -14,12 +14,14 @@ import sqlite3
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 
+from gtfs_validator.cleanbatches import StoredColumns
 from gtfs_validator.schema import TableSchema
 from gtfs_validator.storecodec import (
     BATCH_SIZE,
     ROW_NUMBER_COLUMN,
     SQLITE_TYPE,
     encode,
+    insert_statement,
     quote_identifier,
 )
 from gtfs_validator.storereads import GroupedReads
@@ -63,17 +65,18 @@ class FeedStore(GroupedReads):
         self._schemas[schema.filename] = schema
         self._forget_shape(schema.filename)
 
-    def insert_rows(self, schema: TableSchema, rows: Iterable[dict]) -> None:
-        names = [ROW_NUMBER_COLUMN, *(f.name for f in schema.fields)]
-        placeholders = ", ".join("?" * len(names))
-        quoted = ", ".join(quote_identifier(name) for name in names)
-        table = quote_identifier(schema.filename)
-        # Values are bound; only identifiers are interpolated, and every one of
-        # them has just passed quote_identifier.
-        statement = f"INSERT INTO {table} ({quoted}) VALUES ({placeholders})"  # noqa: S608
+    def insert_rows(self, schema: TableSchema, rows: Iterable[dict | StoredColumns]) -> None:
+        statement = insert_statement(schema.filename, [f.name for f in schema.fields])
 
         batch: list[tuple] = []
         for row in rows:
+            if isinstance(row, StoredColumns):
+                self._connection.executemany(statement, batch)
+                batch.clear()
+                self._connection.executemany(
+                    insert_statement(schema.filename, row.names), row.tuples()
+                )
+                continue
             batch.append(
                 (
                     row[ROW_NUMBER_COLUMN],

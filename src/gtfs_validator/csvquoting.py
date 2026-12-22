@@ -39,6 +39,10 @@ def is_cleanly_quoted(line: str) -> bool:
     return _CLEAN_LINE.fullmatch(line) is not None
 
 
+def every_line_is_cleanly_quoted(lines: Iterable[str]) -> bool:
+    return all(map(_CLEAN_LINE.fullmatch, lines))
+
+
 class FieldQuoting(NamedTuple):
     quoted: bool
     trailing_outside: int
