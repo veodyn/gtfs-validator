@@ -80,8 +80,6 @@ def _fare_leg_join_stops(feed) -> Iterator[Notice]:
     emitters rather than only checking new ones. The dispatcher above listed four and read like a
     complete set, which is the same shape that hid two sources of missing_recommended_field.
     """
-    if feed.dependency_failed(FARE_LEG_JOIN_RULES):
-        return
     for row, absent in rows_missing_stop_peer(feed):
         yield Notice(
             "missing_required_field",
@@ -111,23 +109,22 @@ def _transfer_stop_ids(feed) -> Iterator[Notice]:
 
 
 def _stop_time_geography(feed) -> Iterator[Notice]:
-    """A stop time naming none of the three geography ids reports stop_id.
+    for row in _stop_times_naming_no_geography(feed):
+        yield _missing(STOP_TIMES, row["_row_number"], "stop_id")
 
-    Filtered in SQL: on a healthy feed this keeps nothing at all out of the largest
-    table, so streaming every row to Python to drop it was a whole pass for no rows.
-    """
+
+def _stop_times_naming_no_geography(feed) -> Iterator[dict]:
+    if not any(feed.has_column(STOP_TIMES, field) for field in GEOGRAPHY_FIELDS):
+        return iter(())
     if feed.dependency_failed(STOP_TIMES):
-        return
-    for row in feed.rows_where_all_null(STOP_TIMES, GEOGRAPHY_FIELDS):
-        yield Notice(
-            "missing_required_field",
-            Severity.ERROR,
-            {
-                "filename": STOP_TIMES,
-                "csvRowNumber": row["_row_number"],
-                "fieldName": "stop_id",
-            },
-        )
+        return _clean_rows_of_failed_stop_times_naming_no_geography(feed)
+    return feed.rows_where_all_null(STOP_TIMES, GEOGRAPHY_FIELDS)
+
+
+def _clean_rows_of_failed_stop_times_naming_no_geography(feed) -> Iterator[dict]:
+    for row in feed.entity_rows(STOP_TIMES):
+        if all(row.get(field) is None for field in GEOGRAPHY_FIELDS):
+            yield row
 
 
 def _in_seat_trip_ids(feed) -> Iterator[Notice]:

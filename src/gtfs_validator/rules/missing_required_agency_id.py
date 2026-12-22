@@ -31,6 +31,8 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
                 {"filename": filename, "csvRowNumber": row["_row_number"]},
             )
 
+    if feed.dependency_failed(FILENAME):
+        return
     rows = agencies(feed)
     if len(rows) < 2:
         return

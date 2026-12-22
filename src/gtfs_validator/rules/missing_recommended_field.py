@@ -63,6 +63,8 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
         for field in missing_recommended_fields(row):
             yield _notice(PATHWAYS, row["_row_number"], field)
 
+    if feed.dependency_failed(AGENCY_FILE):
+        return
     rows = agencies(feed)
     # `!agency.hasAgencyId()` again, the recommended half of the same condition.
     if len(rows) == 1 and rows[0].get("agency_id") is None:
