@@ -30,8 +30,7 @@ from gtfs_validator.notices import NoticeContainer
 from gtfs_validator.rules.feedview import DependencyFailed, FeedView
 from gtfs_validator.rules.parallel_partition import (
     HOT_INDEXES,
-    cohort_parts,
-    round_robin,
+    rule_units,
 )
 from gtfs_validator.rules.registry import entity_rules_for, file_rules, load_rules
 from gtfs_validator.rules.runner import _applies, _report_failure
@@ -182,19 +181,22 @@ def run_rules_parallel(
     spawn = get_context("spawn")
 
     ranges = _entity_ranges(store_path, loads, workers)
-    range_parts = round_robin(ranges, workers)
-    code_parts = cohort_parts([spec.code for spec in file_rules()], workers)
+    units = rule_units([spec.code for spec in file_rules()])
     caps = (notices.max_total, notices.max_per_type, notices.max_exports_per_type)
 
-    with spawn.Pool(processes=max(len(range_parts), len(code_parts), 1)) as pool:
-        entity_results = pool.starmap(
+    with spawn.Pool(processes=workers) as pool:
+        pending_entities = pool.starmap_async(
             _entity_worker,
-            [(str(store_path), part, loads, ctx) for part in range_parts],
+            [(str(store_path), [row_range], loads, ctx) for row_range in ranges],
+            chunksize=1,
         )
-        file_results = pool.starmap(
+        pending_files = pool.starmap_async(
             _file_worker,
-            [(str(store_path), part, loads, present, ctx, caps) for part in code_parts],
+            [(str(store_path), unit, loads, present, ctx, caps) for unit in units],
+            chunksize=1,
         )
+        entity_results = pending_entities.get()
+        file_results = pending_files.get()
 
     merged_ranges = {}
     for result in entity_results:
