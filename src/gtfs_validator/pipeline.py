@@ -158,13 +158,11 @@ def _run(
     # report byte-identical (the diff_across_threads gate holds it to that).
     from gtfs_validator.rules.parallel_runner import (
         HOT_INDEXES,
-        prepare_split_indexes,
         run_rules_parallel,
     )
 
     for index_table, index_column in HOT_INDEXES:
         store.create_index(index_table, index_column)
-    prepare_split_indexes(store, sorted(loads))
     store.commit()
     run_rules_parallel(
         Path(work) / "feed.sqlite", notices, ctx, loads, present, system_errors, threads

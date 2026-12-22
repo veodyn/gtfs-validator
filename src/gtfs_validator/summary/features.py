@@ -19,7 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from gtfs_validator.rules.feedview import FeedView
-from gtfs_validator.summary.reads import any_record, any_record_with, has, table_rows
+from gtfs_validator.summary.reads import any_record, any_record_with, is_readable
 
 BASE_DOC_URL = "https://gtfs.org/getting_started/features/"
 
@@ -83,10 +83,7 @@ def _trip_with_only(column: str) -> Callable[[FeedView], bool]:
     """One stop_time carrying trip_id and this column, and no stop_id."""
 
     def check(view: FeedView) -> bool:
-        return any(
-            has(row, "trip_id") and has(row, column) and not has(row, "stop_id")
-            for row in table_rows(view, "stop_times.txt")
-        )
+        return any_record_with(view, "stop_times.txt", "trip_id", column, without=("stop_id",))
 
     return check
 
@@ -95,29 +92,14 @@ def _deviated_fixed_route(view: FeedView) -> bool:
     """`hasAtLeastOneTripWithAllFields`: one trip whose stop_times cover all five fields.
 
     The fields accumulate *across* a trip's rows rather than having to appear on
-    one of them, so this cannot be an `any_record_with`. Upstream walks
-    `byTripIdMap`, which it has already built; we stream stop_times.txt once and
-    keep a bitmask per trip instead, so the memory is bounded by the trip count
-    rather than by the row count. A 13M-row stop_times.txt is the case that makes
-    the difference, and the differential cannot see it because every probe feed
-    is tiny.
+    one of them, so this cannot be an `any_record_with`.
     """
-    wanted = 0b11111
-    seen: dict[object, int] = {}
-    for row in table_rows(view, "stop_times.txt"):
-        trip = row.get("trip_id")
-        mask = seen.get(trip, 0)
-        mask |= (
-            (0b00001 if has(row, "trip_id") else 0)
-            | (0b00010 if has(row, "location_id") else 0)
-            | (0b00100 if has(row, "stop_id") else 0)
-            | (0b01000 if has(row, "arrival_time") else 0)
-            | (0b10000 if has(row, "departure_time") else 0)
-        )
-        if mask == wanted:
-            return True
-        seen[trip] = mask
-    return False
+    return is_readable(view, "stop_times.txt") and view.any_group_setting_all(
+        "stop_times.txt",
+        group="trip_id",
+        rare_column="location_id",
+        other_columns=("stop_id", "arrival_time", "departure_time"),
+    )
 
 
 def _route_based_fares(view: FeedView) -> bool:

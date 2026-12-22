@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from gtfs_validator.rules._shared.agency_consistency import FILENAME as AGENCY
 from gtfs_validator.rules._shared.agency_consistency import agencies
 
 AGENCY_ID = "agency_id"
@@ -32,6 +33,8 @@ def rows_missing_agency_id(feed) -> Iterator[tuple[str, dict, bool]]:
     Yields `(filename, row, several)` in the order the jar reports them, fare attributes before
     routes. A first version asserted the opposite in a comment and was measured wrong.
     """
+    if feed.dependency_failed(AGENCY):
+        return
     count = len(agencies(feed))
     # With *no* agencies at all the jar reports neither notice, so this is not simply
     # `count > 1` deciding between two branches: zero is a third case. Measured on a feed whose
@@ -50,6 +53,8 @@ def rows_missing_agency_id(feed) -> Iterator[tuple[str, dict, bool]]:
         return
     several = count > 1
     for filename in CONDITIONAL_TABLES:
+        if feed.dependency_failed(filename):
+            continue
         for row in feed.rows(filename):
             # `!route.hasAgencyId()` and `!fare.hasAgencyId()`: presence, not truthiness.
             if row.get(AGENCY_ID) is None:
@@ -60,11 +65,14 @@ def rows_missing_agency_id(feed) -> Iterator[tuple[str, dict, bool]]:
 # emitter sweep over every code already in the manifest, which is the check that catches a code
 # reporting *fewer* notices than the jar rather than different ones.
 FARE_LEG_JOIN_RULES = "fare_leg_join_rules.txt"
+FARE_LEG_JOIN_RULE_VALIDATOR_TABLES = ("networks.txt", "routes.txt", FARE_LEG_JOIN_RULES)
 STOP_ENDS = (("from_stop_id", "to_stop_id"), ("to_stop_id", "from_stop_id"))
 
 
 def rows_missing_stop_peer(feed) -> Iterator[tuple[dict, str]]:
     """Each fare leg join rule naming one stop end but not the other, with the absent field."""
+    if any(feed.dependency_failed(name) for name in FARE_LEG_JOIN_RULE_VALIDATOR_TABLES):
+        return
     for row in feed.rows(FARE_LEG_JOIN_RULES):
         for present, absent in STOP_ENDS:
             # `hasFromStopId() && !hasToStopId()`, and the mirror. Both presence.

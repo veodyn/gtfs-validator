@@ -19,6 +19,10 @@ from collections.abc import Iterator
 from gtfs_validator.rules.feedview import DependencyFailed, FeedView
 
 
+def is_readable(view: FeedView, filename: str) -> bool:
+    return not view.is_missing(filename) and not view.dependency_failed(filename)
+
+
 def table_rows(view: FeedView, filename: str) -> Iterator[dict]:
     """A table's rows, or nothing at all when it is absent or failed to load.
 
@@ -28,7 +32,7 @@ def table_rows(view: FeedView, filename: str) -> Iterator[dict]:
     escape here would turn a malformed feed into a traceback from the *summary*,
     which is precisely the failure mode `system_errors.json` exists to avoid.
     """
-    if view.is_missing(filename) or view.dependency_failed(filename):
+    if not is_readable(view, filename):
         return iter(())
     try:
         return view.rows(filename)
@@ -36,23 +40,14 @@ def table_rows(view: FeedView, filename: str) -> Iterator[dict]:
         return iter(())
 
 
-def has(row: dict, field: str) -> bool:
-    """`hasX()`: the field parsed to a value, even if that value is zero or false.
-
-    The same test `rules/_shared/booking.has` makes, and for the same reason: an
-    empty cell is absent however the header reads, so this asks the parsed value
-    rather than the column. A quoted `" "` is present and empty, a bare ` ` is
-    absent, and `typing_stage.type_row` has already resolved which is which.
-    """
-    return row.get(field) is not None
-
-
 def any_record(view: FeedView, filename: str) -> bool:
     """`hasAtLeastOneRecordInFile`: the table holds at least one row."""
-    return any(True for _ in table_rows(view, filename))
+    return any_record_with(view, filename)
 
 
-def any_record_with(view: FeedView, filename: str, *fields: str) -> bool:
+def any_record_with(
+    view: FeedView, filename: str, *fields: str, without: tuple[str, ...] = ()
+) -> bool:
     """`hasAtLeastOneRecordForFields`: one row has *all* of these fields set.
 
     Upstream's helper takes a list of conditions and requires `allMatch` on a
@@ -61,4 +56,4 @@ def any_record_with(view: FeedView, filename: str, *fields: str) -> bool:
     passes exactly one condition and ORs the calls together, which is not the
     same thing, and is why the callers below spell out which they mean.
     """
-    return any(all(has(row, field) for field in fields) for row in table_rows(view, filename))
+    return is_readable(view, filename) and view.any_row(filename, fields, without)

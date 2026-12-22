@@ -24,7 +24,7 @@ from pathlib import Path
 from gtfs_validator.rules._shared.calendars import to_date
 from gtfs_validator.rules._shared.service_window import total_service_window
 from gtfs_validator.rules.feedview import FeedView
-from gtfs_validator.summary.reads import table_rows
+from gtfs_validator.summary.reads import is_readable, table_rows
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -75,15 +75,10 @@ def counts(view: FeedView) -> dict[str, int]:
     reports 0 while `Trips` reports the row count. Measured on a feed with one
     trip and no block_id column: `{"Trips": 1, "Blocks": 0}`.
     """
-    found: dict[str, int] = {}
-    for label, filename, column in COUNT_SOURCES:
-        unique: set[object] = set()
-        for row in table_rows(view, filename):
-            value = row.get(column)
-            if value is not None and value != "":
-                unique.add(value)
-        found[label] = len(unique)
-    return found
+    return {
+        label: view.count_distinct_non_empty(filename, column) if is_readable(view, filename) else 0
+        for label, filename, column in COUNT_SOURCES
+    }
 
 
 def agencies(view: FeedView) -> list[dict[str, str]]:

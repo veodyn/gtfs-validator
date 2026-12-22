@@ -17,7 +17,12 @@ from multiprocessing import get_context
 from pathlib import Path
 
 from gtfs_validator.error_ids import carry
-from gtfs_validator.loading import _load_table, _system_error, is_unopenable_member
+from gtfs_validator.loading import (
+    _empty_required_notice,
+    _load_table,
+    _system_error,
+    is_unopenable_member,
+)
 from gtfs_validator.loadops import _RecordingContainer, _replay
 from gtfs_validator.notices import NoticeContainer
 from gtfs_validator.schema import load_schemas
@@ -86,10 +91,17 @@ def _absorb_shares(
             return None, recorder.ops, carry(exc)
         return load, recorder.ops, None
     merged_load = shares[0][0]
-    for load, _, _ in shares[1:]:
+    for load, *_ in shares[1:]:
         if not load.is_indexable:
             merged_load.fail(load.status)
-    return merged_load, merge_ops([share[1] for share in shares]), None
+    ops = merge_ops([share[1] for share in shares])
+    stored_count = sum(share[3] for share in shares)
+    empty = _empty_required_notice(schemas[name], stored_count, merged_load)
+    if empty is not None:
+        recorder = _RecordingContainer(caps)
+        recorder.add(empty)
+        ops.extend(recorder.ops)
+    return merged_load, ops, None
 
 
 def _sizes(feed, path: Path, names: list[str]) -> dict[str, int]:

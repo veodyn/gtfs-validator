@@ -112,16 +112,14 @@ def split_worker(
     country_code: str,
     caps: tuple[int, int],
 ):
-    """One worker's share of a giant table: (load, tagged ops, carried exception).
-
-    Runs in a spawned process. The pipeline is `loading._load_table`'s, with the
-    share filter spliced between the parser and the typing stage: the full parse
-    runs here exactly as it runs everywhere, and only records
-    ``i % workers == index`` go on to be typed and stored.
-    """
     from gtfs_validator.container import open_feed
     from gtfs_validator.csvparse import parse_table
-    from gtfs_validator.loading import RECOMMENDED_COLUMNS, _required_columns, _typed_rows
+    from gtfs_validator.loading import (
+        RECOMMENDED_COLUMNS,
+        _CountedRows,
+        _required_columns,
+        _typed_rows,
+    )
 
     # One guard around everything, setup included: an open_feed or scratch-store
     # failure escaping through pool.starmap would abort the whole load instead
@@ -147,12 +145,13 @@ def split_worker(
                     max_chars_per_column=schema.max_chars_per_column,
                 )
                 shared = _share_rows(parsed, notices, workers, index)
-                store.insert_rows(schema, _typed_rows(schema, shared, notices, country_code, load))
+                stored = _CountedRows(_typed_rows(schema, shared, notices, country_code, load))
+                store.insert_rows(schema, stored)
         finally:
             feed.close()
     except Exception as exc:  # noqa: BLE001 - carried to the parent, reported there
-        return None, notices.tagged if notices is not None else [], carry(exc)
-    return load, notices.tagged, None
+        return None, notices.tagged if notices is not None else [], carry(exc), 0
+    return load, notices.tagged, None, stored.count
 
 
 def _share_rows(parsed, notices, workers: int, index: int):

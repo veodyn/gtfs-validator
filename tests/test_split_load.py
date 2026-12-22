@@ -114,13 +114,13 @@ def test_split_workers_reproduce_the_sequential_load(tmp_path):
     feed = open_feed(feed_path)
     with FeedStore.open(tmp_path / "seq.db") as seq_store:
         _load_table(feed, schema, seq_store, sequential, "")
-        seq_rows = [tuple(row) for row in seq_store.rows("stop_times.txt")]
+        seq_rows = [tuple(row.values()) for row in seq_store.rows("stop_times.txt")]
     feed.close()
 
     workers = 3
     streams, stored = [], []
     for index in range(workers):
-        load, tagged, failure = split_worker(
+        load, tagged, failure, _ = split_worker(
             str(feed_path),
             "stop_times.txt",
             workers,

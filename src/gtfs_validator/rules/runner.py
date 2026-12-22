@@ -89,8 +89,7 @@ def run_rules(
         ]
         if not specs:
             continue
-        for row in store.rows(filename):
-            entity = dict(row)
+        for entity in store.rows(filename):
             for spec in specs:
                 try:
                     for notice in spec.func(entity, ctx):

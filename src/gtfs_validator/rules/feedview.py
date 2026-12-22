@@ -34,27 +34,6 @@ class DependencyFailed(Exception):
     """
 
 
-def as_dicts(rows: Iterator) -> Iterator[dict]:
-    """`sqlite3.Row` objects as plain dicts, taking the column names once per query.
-
-    `dict(row)` re-reads a Row's description for every row. Zipping against the names, fetched once
-    from the first row, is 1.87x faster on a ten-column table, measured. That matters because this is
-    the busiest generator in the process: profiling a real 997,334-row feed counted 10,567,823 rows
-    through here, roughly ten full passes, since several rules each stream the same table.
-
-    Making *fewer* passes would be worth far more than converting each row faster, and is an
-    architectural change rather than this one.
-    """
-    iterator = iter(rows)
-    first = next(iterator, None)
-    if first is None:
-        return
-    keys = first.keys()
-    yield dict(zip(keys, first, strict=True))
-    for row in iterator:
-        yield dict(zip(keys, row, strict=True))
-
-
 class FeedView:
     """The read surface a file rule gets: whole tables, and table presence.
 
@@ -93,7 +72,7 @@ class FeedView:
         """
         if self.dependency_failed(filename):
             raise DependencyFailed(filename)
-        return as_dicts(self._store.rows(filename))
+        return self._store.rows(filename)
 
     def distinct_in_file_order(
         self, filename: str, column: str, require: str | None = None
@@ -118,7 +97,7 @@ class FeedView:
         if self.dependency_failed(filename):
             raise DependencyFailed(filename)
         self._ensure_index(filename, column)
-        return as_dicts(self._store.rows_where(filename, column, value))
+        return self._store.rows_where(filename, column, value)
 
     def _ensure_index(self, filename: str, column: str) -> None:
         """Index the column once per feed rather than once per read."""
@@ -158,7 +137,7 @@ class FeedView:
         if self.dependency_failed(child):
             raise DependencyFailed(child)
         rows = self._store.rows_missing_reference(child, column, parents, skip_empty=skip_empty)
-        return as_dicts(rows)
+        return (dict(row) for row in rows)
 
     def group_counts(self, filename: str, column: str) -> Iterator[tuple[object, int]]:
         """Each distinct non-null value of `column` with its row count. Gated like `rows`."""
@@ -166,19 +145,38 @@ class FeedView:
             raise DependencyFailed(filename)
         return self._store.group_counts(filename, column)
 
+    def count_distinct_non_empty(self, filename: str, column: str) -> int:
+        if self.dependency_failed(filename):
+            raise DependencyFailed(filename)
+        return self._store.count_distinct_non_empty(filename, column)
+
+    def any_row(
+        self, filename: str, set_columns: Sequence[str] = (), unset_columns: Sequence[str] = ()
+    ) -> bool:
+        if self.dependency_failed(filename):
+            raise DependencyFailed(filename)
+        return self._store.any_row(filename, set_columns, unset_columns)
+
+    def any_group_setting_all(
+        self, filename: str, group: str, rare_column: str, other_columns: Sequence[str]
+    ) -> bool:
+        if self.dependency_failed(filename):
+            raise DependencyFailed(filename)
+        return self._store.any_group_setting_all(filename, group, rare_column, other_columns)
+
     def rows_where_any_set(
         self, filename: str, columns: Sequence[str], require: str | None = None
     ) -> Iterator[dict]:
         """The rows where any of `columns` is non-null, in file order. Gated like `rows`."""
         if self.dependency_failed(filename):
             raise DependencyFailed(filename)
-        return as_dicts(self._store.rows_where_any_set(filename, columns, require))
+        return self._store.rows_where_any_set(filename, columns, require)
 
     def rows_where_all_null(self, filename: str, columns: Sequence[str]) -> Iterator[dict]:
         """The rows where every one of `columns` is null, in file order. Gated like `rows`."""
         if self.dependency_failed(filename):
             raise DependencyFailed(filename)
-        return as_dicts(self._store.rows_where_all_null(filename, columns))
+        return self._store.rows_where_all_null(filename, columns)
 
     def rows_at_group_max(self, filename: str, group: str, order: str) -> Iterator[dict]:
         """Per group, the row holding the greatest `order` value. Gated like `rows`.
@@ -189,7 +187,7 @@ class FeedView:
         """
         if self.dependency_failed(filename):
             raise DependencyFailed(filename)
-        return as_dicts(self._store.rows_at_group_max(filename, group, order))
+        return self._store.rows_at_group_max(filename, group, order)
 
     def rows_grouped_by(self, filename: str, column: str) -> Iterator[tuple[object, list[dict]]]:
         """Complete groups of rows, one at a time, in the column's own order. Gated like `rows`.
@@ -218,7 +216,7 @@ class FeedView:
         """
         if not self._store.has_table(filename):
             return iter(())
-        return as_dicts(self._store.rows(filename))
+        return self._store.rows(filename)
 
     def dependency_failed(self, filename: str) -> bool:
         """Whether a table a rule reads is in a state that stops upstream running at all.

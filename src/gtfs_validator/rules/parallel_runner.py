@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
+from collections.abc import Mapping
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -35,7 +36,6 @@ from gtfs_validator.rules.parallel_partition import (
 from gtfs_validator.rules.registry import entity_rules_for, file_rules, load_rules
 from gtfs_validator.rules.runner import _applies, _report_failure
 from gtfs_validator.store import FeedStore
-from gtfs_validator.storecodec import ROW_NUMBER_COLUMN, quote_identifier
 from gtfs_validator.table_status import TableLoad
 
 _UNCAPPED = sys.maxsize
@@ -57,7 +57,7 @@ class _ReadOnlyStore(FeedStore):
         return
 
 
-def _open_readonly(store_path: str) -> FeedStore:
+def _open_readonly(store_path: str, loads: Mapping[str, TableLoad]) -> FeedStore:
     connection = sqlite3.connect(f"file:{store_path}?mode=ro", uri=True)
     store = _ReadOnlyStore(connection)
     # The schemas registry is rebuilt from the table names; the store only needs to
@@ -66,6 +66,7 @@ def _open_readonly(store_path: str) -> FeedStore:
         row[0]: None
         for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
     }
+    store.declare_loaded_columns(loads)
     return store
 
 
@@ -79,7 +80,7 @@ def _entity_worker(store_path, ranges, loads, ctx):
     """
     load_rules()
     results = {}
-    store = _open_readonly(store_path)
+    store = _open_readonly(store_path, loads)
     try:
         for filename, low, high in ranges:
             notices = NoticeContainer(_UNCAPPED, _UNCAPPED, _UNCAPPED)
@@ -90,8 +91,7 @@ def _entity_worker(store_path, ranges, loads, ctx):
                 if _applies(spec, loads[filename].columns)
             ]
             rows = store.rows(filename) if low is None else store.rows_in_range(filename, low, high)
-            for row in rows:
-                entity = dict(row)
+            for entity in rows:
                 for spec in specs:
                     try:
                         for notice in spec.func(entity, ctx):
@@ -111,7 +111,7 @@ def _file_worker(store_path, codes, loads, present, ctx, caps):
     """(code -> capped container | _SKIPPED | exception) for this worker's file rules."""
     load_rules()
     by_code = {spec.code: spec for spec in file_rules()}
-    store = _open_readonly(store_path)
+    store = _open_readonly(store_path, loads)
     try:
         view = FeedView(store, loads, present)
         results = {}
@@ -136,30 +136,16 @@ def _file_worker(store_path, codes, loads, present, ctx, caps):
 _SPLIT_THRESHOLD_ROWS = 100_000
 
 
-def prepare_split_indexes(store, tables) -> None:
-    """A plain `_row_number` index for every table large enough to be split.
-
-    Without it each range's `BETWEEN ... ORDER BY _row_number` is a full scan and
-    sort, so P ranges cost P scans: a review read the SQLite plan and measured it.
-    Main-process only; worker connections are read-only.
-    """
-    for name in tables:
-        if store.count(name) >= _SPLIT_THRESHOLD_ROWS:
-            table = quote_identifier(name)
-            index = quote_identifier(f"idx_rownum_{name}".replace(".", "_"))
-            store.query(f"CREATE INDEX IF NOT EXISTS {index} ON {table} ({ROW_NUMBER_COLUMN})")
-
-
-def _entity_ranges(store_path: Path, tables: list[str], workers: int):
+def _entity_ranges(store_path: Path, loads: Mapping[str, TableLoad], workers: int):
     """(table, low, high) jobs, splitting large tables into contiguous row ranges.
 
     Ranges partition [min, max] numerically; row numbers are dense enough that a
     gap only makes a range lighter. (None, None) means the whole table.
     """
-    store = _open_readonly(str(store_path))
+    store = _open_readonly(str(store_path), loads)
     try:
         ranges = []
-        for name in tables:
+        for name in sorted(loads):
             if not entity_rules_for(name):
                 continue
             bounds = store.row_number_bounds(name)
@@ -195,7 +181,7 @@ def run_rules_parallel(
     load_rules()
     spawn = get_context("spawn")
 
-    ranges = _entity_ranges(store_path, sorted(loads), workers)
+    ranges = _entity_ranges(store_path, loads, workers)
     range_parts = round_robin(ranges, workers)
     code_parts = cohort_parts([spec.code for spec in file_rules()], workers)
     caps = (notices.max_total, notices.max_per_type, notices.max_exports_per_type)
