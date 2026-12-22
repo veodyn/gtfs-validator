@@ -32,9 +32,11 @@ So four rules, none of which a plain reading suggests:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Iterator
 from enum import Enum
 
+from gtfs_validator.csvquoting import is_cleanly_quoted
 from gtfs_validator.javareader import ReadInterrupted
 from gtfs_validator.javatext import TRIM_CEILING, trim, utf16_length
 from gtfs_validator.parsefailure import (
@@ -57,6 +59,8 @@ MAX_HEADER_CHARS = 1024
 _QUOTE = '"'
 _DELIMITER = ","
 _ROW_BREAK = "\n"
+_QUOTE_BEFORE_CRLF = '"\r\n'
+_QUOTED_FIELD = re.compile(r'"[^"]*"')
 
 
 class _Field(Enum):
@@ -109,6 +113,10 @@ class ColumnCapScanner:
                         self._in_header = False
                     if boundaries:
                         self._plain_boundaries(line, boundaries)
+                elif not boundaries and self._closes_every_quote(line, units):
+                    self._in_header = False
+                    if line.endswith(_QUOTE_BEFORE_CRLF):
+                        self._keep_last_quoted_field(line)
                 else:
                     self._examine(line, boundaries)
                 self._offset = end
@@ -184,6 +192,19 @@ class ColumnCapScanner:
             and _QUOTE not in line
             and (self.cap == UNLIMITED or units <= self.cap)
         )
+
+    def _closes_every_quote(self, line: str, units: int) -> bool:
+        return (
+            self._state is _Field.START
+            and (self.cap == UNLIMITED or units <= self.cap)
+            and is_cleanly_quoted(line)
+        )
+
+    def _keep_last_quoted_field(self, line: str) -> None:
+        closing = len(line) - len(_QUOTE_BEFORE_CRLF)
+        opening = line.rfind(_QUOTE, 0, closing)
+        column = _QUOTED_FIELD.sub("", line).count(_DELIMITER)
+        self._appenders.write(column, line[opening + 1 : closing])
 
     def _examine(self, line: str, boundaries: frozenset[int] | set[int]) -> None:
         offset = self._offset

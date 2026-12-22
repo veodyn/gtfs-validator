@@ -19,7 +19,9 @@ cannot act on it without replacing the reader outright.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Iterator
+from functools import lru_cache
 from typing import NamedTuple
 
 from gtfs_validator.javatext import TRIM_CEILING, trim
@@ -27,6 +29,14 @@ from gtfs_validator.javatext import TRIM_CEILING, trim
 DELIMITER = ","
 QUOTE = '"'
 ROW_END = "\n"
+_CLEAN_FIELD = r'(?:"[^"\r\n]*"|[^",\r\n]*)'
+_CLEAN_LINE = re.compile(rf"{_CLEAN_FIELD}(?:,{_CLEAN_FIELD})*\r?\n")
+_LINES_BETWEEN_SCANNER_AND_VALUES = 8
+
+
+@lru_cache(maxsize=_LINES_BETWEEN_SCANNER_AND_VALUES)
+def is_cleanly_quoted(line: str) -> bool:
+    return _CLEAN_LINE.fullmatch(line) is not None
 
 
 class FieldQuoting(NamedTuple):
@@ -162,10 +172,17 @@ def univocity_values(values: list[str], text: str) -> list[str]:
         # the scanner would spend a character-by-character pass concluding. Real feeds are almost
         # entirely such rows, and the check is a C-level substring search against a Python loop.
         return [trim(value) for value in values]
+    if is_cleanly_quoted(text) and _untrimmed_values_stand(values, text):
+        return values
     quoting = field_quoting(text)
     if len(quoting) != len(values):
         return [trim(value) for value in values]
     return [_resolved(value, field) for value, field in zip(values, quoting, strict=True)]
+
+
+def _untrimmed_values_stand(values: list[str], cleanly_quoted: str) -> bool:
+    every_field_quoted = cleanly_quoted.count(QUOTE) == 2 * len(values)
+    return every_field_quoted or all(trim(value) == value for value in values)
 
 
 def _resolved(value: str, field: FieldQuoting) -> str:
