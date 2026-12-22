@@ -121,6 +121,32 @@ class FakeFeed:
                 counts[key] = counts.get(key, 0) + 1
         yield from counts.items()
 
+    def count_distinct_non_empty(self, filename: str, column: str) -> int:
+        if filename in self._unindexable:
+            raise DependencyFailed(filename)
+        values = {_stored(row.get(column)) for row in self._tables.get(filename, [])}
+        return len(values - {None, ""})
+
+    def any_row(self, filename: str, set_columns=(), unset_columns=()) -> bool:
+        if filename in self._unindexable:
+            raise DependencyFailed(filename)
+        return any(
+            all(_stored(row.get(column)) is not None for column in set_columns)
+            and all(_stored(row.get(column)) is None for column in unset_columns)
+            for row in self._tables.get(filename, [])
+        )
+
+    def any_group_setting_all(
+        self, filename: str, group: str, rare_column: str, other_columns
+    ) -> bool:
+        return any(
+            all(
+                any(_stored(row.get(column)) is not None for row in rows)
+                for column in (rare_column, *other_columns)
+            )
+            for _, rows in self.rows_grouped_by(filename, group)
+        )
+
     def rows_where_any_set(self, filename: str, columns, require: str | None = None):
         """Rows where any of `columns` is non-null, in file order. Gated like `rows`."""
         if filename in self._unindexable:

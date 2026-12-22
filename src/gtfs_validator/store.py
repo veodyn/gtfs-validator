@@ -27,6 +27,7 @@ from gtfs_validator.storereads import GroupedReads
 
 class FeedStore(GroupedReads):
     def __init__(self, connection: sqlite3.Connection) -> None:
+        super().__init__()
         self._connection = connection
         self._connection.row_factory = sqlite3.Row
         self._schemas: dict[str, TableSchema] = {}
@@ -52,7 +53,7 @@ class FeedStore(GroupedReads):
         self.close()
 
     def create_table(self, schema: TableSchema) -> None:
-        columns = [f"{ROW_NUMBER_COLUMN} INTEGER NOT NULL"]
+        columns = [f"{ROW_NUMBER_COLUMN} INTEGER PRIMARY KEY"]
         columns.extend(
             f"{quote_identifier(field.name)} {SQLITE_TYPE.get(field.type, 'TEXT')}"
             for field in schema.fields
@@ -60,6 +61,7 @@ class FeedStore(GroupedReads):
         table = quote_identifier(schema.filename)
         self._connection.execute(f"CREATE TABLE {table} ({', '.join(columns)})")
         self._schemas[schema.filename] = schema
+        self._forget_shape(schema.filename)
 
     def insert_rows(self, schema: TableSchema, rows: Iterable[dict]) -> None:
         names = [ROW_NUMBER_COLUMN, *(f.name for f in schema.fields)]
@@ -102,15 +104,12 @@ class FeedStore(GroupedReads):
         )
         return int(cursor.fetchone()[0])
 
-    def rows(self, filename: str) -> Iterator[sqlite3.Row]:
+    def rows(self, filename: str) -> Iterator[dict]:
         if filename not in self._schemas:
             return iter(())
-        table = quote_identifier(filename)
-        return self._connection.execute(
-            f"SELECT * FROM {table} ORDER BY {ROW_NUMBER_COLUMN}"  # noqa: S608
-        )
+        return self._select(filename, f"ORDER BY {ROW_NUMBER_COLUMN}")
 
-    def rows_in_range(self, filename: str, low: int, high: int) -> Iterator[sqlite3.Row]:
+    def rows_in_range(self, filename: str, low: int, high: int) -> Iterator[dict]:
         """The rows whose `_row_number` lies in [low, high], in file order.
 
         For the parallel entity pass: contiguous ranges concatenated in ascending
@@ -119,10 +118,9 @@ class FeedStore(GroupedReads):
         """
         if filename not in self._schemas:
             return iter(())
-        table = quote_identifier(filename)
-        return self._connection.execute(
-            f"SELECT * FROM {table} WHERE {ROW_NUMBER_COLUMN} BETWEEN ? AND ? "  # noqa: S608
-            f"ORDER BY {ROW_NUMBER_COLUMN}",
+        return self._select(
+            filename,
+            f"WHERE {ROW_NUMBER_COLUMN} BETWEEN ? AND ? ORDER BY {ROW_NUMBER_COLUMN}",
             (low, high),
         )
 
@@ -159,7 +157,7 @@ class FeedStore(GroupedReads):
             f"({quote_identifier(column)}, {ROW_NUMBER_COLUMN})"
         )
 
-    def rows_where(self, filename: str, column: str, value: object) -> Iterator[sqlite3.Row]:
+    def rows_where(self, filename: str, column: str, value: object) -> Iterator[dict]:
         """The rows whose `column` equals `value`, in file order.
 
         For a rule that has to visit one key's rows at a time rather than the whole table.
@@ -167,10 +165,9 @@ class FeedStore(GroupedReads):
         """
         if filename not in self._schemas:
             return iter(())
-        table = quote_identifier(filename)
-        return self._connection.execute(
-            f"SELECT * FROM {table} WHERE {quote_identifier(column)} = ? "  # noqa: S608
-            f"ORDER BY {ROW_NUMBER_COLUMN}",
+        return self._select(
+            filename,
+            f"WHERE {quote_identifier(column)} = ? ORDER BY {ROW_NUMBER_COLUMN}",
             (value,),
         )
 
@@ -249,6 +246,7 @@ class FeedStore(GroupedReads):
         table = quote_identifier(filename)
         self._connection.execute(f"DROP TABLE IF EXISTS {table}")
         del self._schemas[filename]
+        self._forget_shape(filename)
 
     def close(self) -> None:
         self._connection.close()

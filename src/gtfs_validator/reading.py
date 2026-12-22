@@ -126,6 +126,7 @@ def load_tables(
                 _system_error(system_errors, GEOJSON_FILE, exc)
     if unopenable:
         raise abort_loading(unopenable)
+    store.declare_loaded_columns(loads)
     return loads
 
 

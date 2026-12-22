@@ -12,9 +12,10 @@ from __future__ import annotations
 from collections.abc import Iterator, Sequence
 
 from gtfs_validator.storecodec import ROW_NUMBER_COLUMN, quote_identifier
+from gtfs_validator.storerows import RowReads
 
 
-class GroupedReads:
+class GroupedReads(RowReads):
     """Mixin over the store's connection and schema registry."""
 
     def distinct_in_file_order(
@@ -58,20 +59,15 @@ class GroupedReads:
         """
         if filename not in self._schemas or not values:
             return {}
-        table = quote_identifier(filename)
-        quoted = quote_identifier(column)
         placeholders = ", ".join("?" * len(values))
-        cursor = self._connection.execute(
-            f"SELECT * FROM {table} WHERE {quoted} IN ({placeholders}) "  # noqa: S608
-            f"ORDER BY {ROW_NUMBER_COLUMN}",
+        rows = self._select(
+            filename,
+            f"WHERE {quote_identifier(column)} IN ({placeholders}) ORDER BY {ROW_NUMBER_COLUMN}",
             tuple(values),
         )
         grouped: dict[object, list[dict]] = {}
-        keys: list[str] | None = None
-        for row in cursor:
-            if keys is None:
-                keys = row.keys()
-            grouped.setdefault(row[column], []).append(dict(zip(keys, row, strict=True)))
+        for row in rows:
+            grouped.setdefault(row[column], []).append(row)
         return grouped
 
     def group_counts(self, filename: str, column: str) -> Iterator[tuple[object, int]]:
@@ -90,6 +86,48 @@ class GroupedReads:
             f"WHERE {quoted} IS NOT NULL GROUP BY {quoted}"
         )
 
+    def count_distinct_non_empty(self, filename: str, column: str) -> int:
+        if filename not in self._schemas:
+            return 0
+        quoted = quote_identifier(column)
+        counted = self._connection.execute(
+            f"SELECT COUNT(DISTINCT {quoted}) FROM {quote_identifier(filename)} "  # noqa: S608
+            f"WHERE {quoted} != ''"
+        )
+        return int(counted.fetchone()[0])
+
+    def any_row(
+        self, filename: str, set_columns: Sequence[str] = (), unset_columns: Sequence[str] = ()
+    ) -> bool:
+        if filename not in self._schemas:
+            return False
+        if not all(self.declares(filename, column) for column in set_columns):
+            return False
+        conditions = [f"{quote_identifier(column)} IS NOT NULL" for column in set_columns]
+        conditions += [f"{quote_identifier(column)} IS NULL" for column in unset_columns]
+        where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        found = self._connection.execute(
+            f"SELECT 1 FROM {quote_identifier(filename)} {where} LIMIT 1"  # noqa: S608
+        )
+        return found.fetchone() is not None
+
+    def any_group_setting_all(
+        self, filename: str, group: str, rare_column: str, other_columns: Sequence[str]
+    ) -> bool:
+        columns = (rare_column, *other_columns)
+        if not all(self.any_row(filename, (group, column)) for column in columns):
+            return False
+        self.create_index(filename, group)
+        table = quote_identifier(filename)
+        key = quote_identifier(group)
+        every_column_set = " AND ".join(f"COUNT({quote_identifier(c)}) > 0" for c in columns)
+        found = self._connection.execute(
+            f"SELECT 1 FROM {table} WHERE {key} IN ("  # noqa: S608
+            f"SELECT {key} FROM {table} WHERE {quote_identifier(rare_column)} IS NOT NULL) "
+            f"GROUP BY {key} HAVING {every_column_set} LIMIT 1"
+        )
+        return found.fetchone() is not None
+
     def rows_where_any_set(
         self, filename: str, columns: Sequence[str], require: str | None = None
     ) -> Iterator[dict]:
@@ -102,15 +140,11 @@ class GroupedReads:
         """
         if filename not in self._schemas:
             return iter(())
-        table = quote_identifier(filename)
         any_set = " OR ".join(f"{quote_identifier(column)} IS NOT NULL" for column in columns)
         condition = f"({any_set})"
         if require is not None:
             condition += f" AND {quote_identifier(require)} IS NOT NULL"
-        return self._connection.execute(
-            f"SELECT * FROM {table} WHERE {condition} "  # noqa: S608
-            f"ORDER BY {ROW_NUMBER_COLUMN}"
-        )
+        return self._select(filename, f"WHERE {condition} ORDER BY {ROW_NUMBER_COLUMN}")
 
     def rows_where_all_null(self, filename: str, columns: Sequence[str]) -> Iterator[dict]:
         """The rows where every one of `columns` is null, in file order.
@@ -121,12 +155,8 @@ class GroupedReads:
         """
         if filename not in self._schemas:
             return iter(())
-        table = quote_identifier(filename)
         all_null = " AND ".join(f"{quote_identifier(column)} IS NULL" for column in columns)
-        return self._connection.execute(
-            f"SELECT * FROM {table} WHERE {all_null} "  # noqa: S608
-            f"ORDER BY {ROW_NUMBER_COLUMN}"
-        )
+        return self._select(filename, f"WHERE {all_null} ORDER BY {ROW_NUMBER_COLUMN}")
 
     def rows_at_group_max(self, filename: str, group: str, order: str) -> Iterator[dict]:
         """Per group, the whole row holding the greatest `order` value.
@@ -144,14 +174,16 @@ class GroupedReads:
         table = quote_identifier(filename)
         grouped = quote_identifier(group)
         ordered = quote_identifier(order)
-        return self._connection.execute(
-            f"SELECT t.* FROM {table} t JOIN ("  # noqa: S608
+        return self._select(
+            filename,
+            f"JOIN ("  # noqa: S608
             f"  SELECT {grouped} AS g, MAX({ordered}) AS o FROM {table}"
             f"  WHERE {grouped} IS NOT NULL AND {ordered} IS NOT NULL GROUP BY {grouped}"
             f") m ON t.{grouped} = m.g AND t.{ordered} = m.o"
             f" WHERE t.{ROW_NUMBER_COLUMN} = ("
             f"  SELECT MAX(t2.{ROW_NUMBER_COLUMN}) FROM {table} t2"
-            f"  WHERE t2.{grouped} = m.g AND t2.{ordered} = m.o)"
+            f"  WHERE t2.{grouped} = m.g AND t2.{ordered} = m.o)",
+            alias="t",
         )
 
     def rows_grouped_by(self, filename: str, column: str) -> Iterator[tuple[object, list[dict]]]:
@@ -167,23 +199,18 @@ class GroupedReads:
         if filename not in self._schemas:
             return
         self.create_index(filename, column)
-        table = quote_identifier(filename)
         quoted = quote_identifier(column)
-        cursor = self._connection.execute(
-            f"SELECT * FROM {table} WHERE {quoted} IS NOT NULL "  # noqa: S608
-            f"ORDER BY {quoted}, {ROW_NUMBER_COLUMN}"
+        rows = self._select(
+            filename, f"WHERE {quoted} IS NOT NULL ORDER BY {quoted}, {ROW_NUMBER_COLUMN}"
         )
         current: object = None
         batch: list[dict] = []
-        keys: list[str] | None = None
-        for row in cursor:
-            if keys is None:
-                keys = row.keys()
+        for row in rows:
             key = row[column]
             if batch and key != current:
                 yield current, batch
                 batch = []
             current = key
-            batch.append(dict(zip(keys, row, strict=True)))
+            batch.append(row)
         if batch:
             yield current, batch
