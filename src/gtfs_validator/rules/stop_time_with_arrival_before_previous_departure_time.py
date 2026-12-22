@@ -16,6 +16,7 @@ from collections.abc import Iterator
 from gtfs_validator.context import Context
 from gtfs_validator.notices import Notice, Severity
 from gtfs_validator.rules._shared.render import hhmmss
+from gtfs_validator.rules._shared.stop_time_screen import trips_to_check
 from gtfs_validator.rules._shared.stop_time_times import ARRIVAL, DEPARTURE, stream_by_trip
 from gtfs_validator.rules.registry import file_rule
 
@@ -24,7 +25,7 @@ CODE = "stop_time_with_arrival_before_previous_departure_time"
 
 @file_rule(code=CODE, severity=Severity.ERROR)
 def check(feed, ctx: Context) -> Iterator[Notice]:
-    for trip_id, entries in stream_by_trip(feed):
+    for trip_id, entries in stream_by_trip(feed, trips_to_check(feed).arrival_before_departure):
         previous = None
         for entry in entries:
             arrival = entry[ARRIVAL]
