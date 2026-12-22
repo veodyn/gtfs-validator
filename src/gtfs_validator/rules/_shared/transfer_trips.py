@@ -25,14 +25,12 @@ TRANSFERS = "transfers.txt"
 TRIPS = "trips.txt"
 STOPS = "stops.txt"
 STOP_TIMES = "stop_times.txt"
+INJECTED_FILES = (TRANSFERS, TRIPS, STOP_TIMES, STOPS)
 
 
 def trip_references(feed) -> Iterator[tuple[dict, Direction, dict]]:
-    """Each (transfer, direction, trip) whose trip resolves, in transfers.txt file order.
-
-    Reading all four tables is the gate: the validator is injected with every one of them, so a
-    failure in any silences both codes.
-    """
+    if any(feed.dependency_failed(name) for name in INJECTED_FILES):
+        return
     trips = _by_id(feed, TRIPS, "trip_id")
     for row in feed.rows(TRANSFERS):
         for direction in DIRECTIONS:

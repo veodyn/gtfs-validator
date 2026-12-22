@@ -20,17 +20,11 @@ from gtfs_validator.rules.registry import file_rule
 
 @file_rule(code="missing_required_agency_id", severity=Severity.ERROR)
 def check(feed, ctx: Context) -> Iterator[Notice]:
-    # RouteAgencyIdValidator and FareAttributeAgencyIdValidator: the same condition read from the
-    # other side. Their notice passes null for the agency name, so Gson omits the key that an
-    # agency.txt row carries. Two tables, one field, and a context one key shorter.
-    for filename, row, several in rows_missing_agency_id(feed):
-        if several:
-            yield Notice(
-                "missing_required_agency_id",
-                Severity.ERROR,
-                {"filename": filename, "csvRowNumber": row["_row_number"]},
-            )
+    yield from _agencies_without_an_id(feed)
+    yield from _rows_naming_none_of_several_agencies(feed)
 
+
+def _agencies_without_an_id(feed) -> Iterator[Notice]:
     if feed.dependency_failed(FILENAME):
         return
     rows = agencies(feed)
@@ -51,3 +45,13 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
                 "agencyName": agency.get("agency_name") or "",
             },
         )
+
+
+def _rows_naming_none_of_several_agencies(feed) -> Iterator[Notice]:
+    for filename, row, several in rows_missing_agency_id(feed):
+        if several:
+            yield Notice(
+                "missing_required_agency_id",
+                Severity.ERROR,
+                {"filename": filename, "csvRowNumber": row["_row_number"]},
+            )

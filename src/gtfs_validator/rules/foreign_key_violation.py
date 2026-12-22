@@ -9,7 +9,10 @@ explicitly and never allowed to raise.
 
 from __future__ import annotations
 
+import heapq
 from collections.abc import Iterator
+from itertools import groupby
+from operator import attrgetter
 
 from gtfs_validator.context import Context
 from gtfs_validator.notices import Notice, Severity
@@ -21,8 +24,13 @@ CODE = "foreign_key_violation"
 
 @file_rule(code=CODE, severity=Severity.ERROR)
 def check(feed: object, context: Context) -> Iterator[Notice]:
-    for reference in references():
-        yield from _check(feed, reference)
+    for _, owned in groupby(references(), key=attrgetter("validator")):
+        checks = [_check(feed, reference) for reference in owned]
+        yield from heapq.merge(*checks, key=_child_row_number)
+
+
+def _child_row_number(notice: Notice) -> int:
+    return notice.context["csvRowNumber"]
 
 
 def _check(feed: object, reference: Reference) -> Iterator[Notice]:

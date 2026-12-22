@@ -21,10 +21,13 @@ ROUTES = "routes.txt"
 NETWORK_ID = "network_id"
 # Checked in this order, which is the order the two notices appear in.
 CONFLICTING_FILES = ("route_networks.txt", "networks.txt")
+INJECTED_FILES = (ROUTES, *CONFLICTING_FILES)
 
 
 @file_rule(code="route_networks_specified_in_more_than_one_file", severity=Severity.ERROR)
 def check(feed, ctx: Context) -> Iterator[Notice]:
+    if any(feed.dependency_failed(name) for name in INJECTED_FILES):
+        return
     if not feed.has_column(ROUTES, NETWORK_ID):
         return
     for filename in CONFLICTING_FILES:

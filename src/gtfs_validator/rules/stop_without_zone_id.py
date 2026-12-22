@@ -25,10 +25,13 @@ from gtfs_validator.rules.registry import file_rule
 CODE = "stop_without_zone_id"
 FARE_RULES = "fare_rules.txt"
 ZONE_FIELDS = ("origin_id", "destination_id", "contains_id")
+INJECTED_FILES = ("stops.txt", FARE_RULES, "stop_times.txt", "trips.txt", "routes.txt")
 
 
 @file_rule(code=CODE, severity=Severity.INFO)
 def check(feed, ctx: Context) -> Iterator[Notice]:
+    if any(feed.dependency_failed(name) for name in INJECTED_FILES):
+        return
     zoned_routes = set()
     uses_zones = False
     for rule in feed.rows(FARE_RULES):
@@ -40,10 +43,11 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
         zoned_routes.add(rule.get("route_id") or "")
     if not uses_zones:
         return
+    zoned_routes &= {row.get("route_id") for row in feed.rows("routes.txt")}
 
-    routes_by_trip = {
-        row.get("trip_id"): row.get("route_id") or "" for row in feed.rows("trips.txt")
-    }
+    routes_by_trip: dict[str, str] = {}
+    for trip in feed.rows("trips.txt"):
+        routes_by_trip.setdefault(trip.get("trip_id"), trip.get("route_id") or "")
     routes_by_stop: dict[str, set[str]] = {}
     for stop_time in feed.rows("stop_times.txt"):
         stop_id, trip_id = stop_time.get("stop_id"), stop_time.get("trip_id")

@@ -31,6 +31,10 @@ TRIPS = [
     {"_row_number": 2, "trip_id": "T1", "route_id": "R1"},
     {"_row_number": 3, "trip_id": "T2", "route_id": "R2"},
 ]
+ROUTES = [
+    {"_row_number": 2, "route_id": "R1"},
+    {"_row_number": 3, "route_id": "R2"},
+]
 TIMES = [
     {"_row_number": 2, "trip_id": "T1", "stop_id": "Z1", "stop_sequence": 1},
     {"_row_number": 3, "trip_id": "T1", "stop_id": "N1", "stop_sequence": 2},
@@ -50,6 +54,7 @@ def fire(rules=None, stops=None):
     feed = FakeFeed({
         "stops.txt": STOPS if stops is None else stops,
         "trips.txt": TRIPS,
+        "routes.txt": ROUTES,
         "stop_times.txt": TIMES,
         "fare_rules.txt": ZONED_RULES if rules is None else rules,
     })

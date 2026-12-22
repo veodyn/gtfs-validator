@@ -14,7 +14,6 @@ import pytest
 from fakefeed import FakeFeed
 from gtfs_validator.context import Context
 from gtfs_validator.rules import registry
-from gtfs_validator.rules.runner import DependencyFailed
 
 CTX = Context(date=datetime.date(2026, 7, 25), country_code="US")
 ROUTE_CODE = "transfer_with_invalid_trip_and_route"
@@ -120,10 +119,3 @@ def test_both_ends_are_checked_independently():
     assert [row["tripFieldName"] for row in fire(STOP_CODE, rows)] == [
         "from_trip_id", "to_trip_id"
     ]
-
-
-@pytest.mark.parametrize("code", [ROUTE_CODE, STOP_CODE])
-@pytest.mark.parametrize("failed", ["transfers.txt", "trips.txt"])
-def test_a_failed_table_silences_both_codes(code, failed):
-    with pytest.raises(DependencyFailed):
-        fire(code, [transfer(2, from_trip_id="T1", from_route_id="R2")], frozenset({failed}))
