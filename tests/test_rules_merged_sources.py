@@ -59,10 +59,10 @@ def recommended_tables():
     [
         (
             (),
-            [("fare_attributes.txt", 2), ("routes.txt", 2), ("agency.txt", 2), ("agency.txt", 3)],
+            [("agency.txt", 2), ("agency.txt", 3), ("fare_attributes.txt", 2), ("routes.txt", 2)],
         ),
-        (("routes.txt",), [("fare_attributes.txt", 2), ("agency.txt", 2), ("agency.txt", 3)]),
-        (("fare_attributes.txt",), [("routes.txt", 2), ("agency.txt", 2), ("agency.txt", 3)]),
+        (("routes.txt",), [("agency.txt", 2), ("agency.txt", 3), ("fare_attributes.txt", 2)]),
+        (("fare_attributes.txt",), [("agency.txt", 2), ("agency.txt", 3), ("routes.txt", 2)]),
         (("agency.txt",), []),
     ],
 )

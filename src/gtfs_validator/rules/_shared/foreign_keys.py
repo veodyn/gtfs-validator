@@ -1,4 +1,4 @@
-"""The references upstream checks, in the order it reports them.
+"""The references upstream checks.
 
 There is no single foreign key validator upstream. `ForeignKeyValidatorGenerator` emits one
 FileValidator per @ForeignKey-annotated field, 44 of them at the pin, and five more are hand-written
@@ -202,7 +202,7 @@ REFERENCES = tuple(sorted([*_generated(), *HAND_WRITTEN], key=lambda ref: ref.va
 
 
 def references() -> tuple[Reference, ...]:
-    """Every reference upstream checks, in the order upstream reports them.
+    """Every reference upstream checks.
 
     Built once at import. `load_schemas()` re-reads and re-parses the JSON on every call, and the
     rule asks for this list once per feed, so computing it per call would put a parse of the whole
