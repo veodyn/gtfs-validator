@@ -7,13 +7,16 @@ it touches a row or a notice, so it cannot move output, only speed.
 
 from __future__ import annotations
 
+from itertools import pairwise
+
+SHAPE_MATCHING_RULES = (
+    "stop_has_too_many_matches_for_shape",
+    "stop_too_far_from_shape",
+    "stops_match_shape_out_of_order",
+    "stop_too_far_from_shape_using_user_distance",
+)
 RULES_SHARING_ONE_DERIVATION = (
-    (
-        "stop_has_too_many_matches_for_shape",
-        "stop_too_far_from_shape",
-        "stops_match_shape_out_of_order",
-        "stop_too_far_from_shape_using_user_distance",
-    ),
+    SHAPE_MATCHING_RULES,
     ("fast_travel_between_consecutive_stops", "fast_travel_between_far_stops"),
     (
         "location_with_unexpected_stop_time",
@@ -96,6 +99,20 @@ SLOWEST_FIRST_ON_REAL_FEEDS = (
     "foreign_key_violation",
     "stop_without_zone_id",
 )
+
+
+def piece_count(rows: int, workers: int, split_threshold_rows: int) -> int:
+    if rows < split_threshold_rows:
+        return 1
+    return min(workers * 2, max(2, rows // split_threshold_rows))
+
+
+def contiguous_slices(items: list, pieces: int) -> list[list]:
+    if not items:
+        return []
+    pieces = min(pieces, len(items))
+    bounds = [len(items) * index // pieces for index in range(pieces + 1)]
+    return [items[low:high] for low, high in pairwise(bounds)]
 
 
 def rule_units(codes: list[str]) -> list[list[str]]:

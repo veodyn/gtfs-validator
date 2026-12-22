@@ -6,11 +6,11 @@ Two phases, mirroring `runner.run_rules`:
   the applicable entity rules into an *uncapped* container per table; the main
   process replays each table's notices through `add` in `sorted(loads)` order, which
   is the sequential visit order, so the global caps recompute identically.
-- **File rules** parallelise per rule. The sequential runner already buffers each
-  rule into a capped container and `merge`s it in registry order; a worker returns
-  exactly that container (it pickles: plain lists and dicts), or a marker for the
-  DependencyFailed skip or a raised exception, and the main process merges and
-  reports in registry order. Byte-identity across thread counts is the gate.
+- **File rules**. The sequential runner already buffers each rule into a capped
+  container and `merge`s it in registry order; a worker returns such a container
+  (it pickles: plain lists and dicts), or a marker for the DependencyFailed skip or
+  a raised exception, and the main process merges and reports in registry order.
+  Byte-identity across thread counts is the gate.
 
 Workers open the store file read-only over a URI, so the one writer (the main
 process) is finished before any of this starts.
@@ -23,13 +23,18 @@ import sys
 from collections.abc import Mapping
 from multiprocessing import get_context
 from pathlib import Path
+from typing import NamedTuple
 
 from gtfs_validator.context import Context
 from gtfs_validator.error_ids import carry
 from gtfs_validator.notices import LoadPlace, LoadStage, NoticeContainer
+from gtfs_validator.rules._shared import shape_points
 from gtfs_validator.rules.feedview import DependencyFailed, FeedView
 from gtfs_validator.rules.parallel_partition import (
     HOT_INDEXES,
+    SHAPE_MATCHING_RULES,
+    contiguous_slices,
+    piece_count,
     rule_units,
 )
 from gtfs_validator.rules.registry import entity_rules_for, file_rules, load_rules
@@ -106,13 +111,15 @@ def _entity_worker(store_path, ranges, loads, ctx):
     return results
 
 
-def _file_worker(store_path, codes, loads, present, ctx, caps):
+def _file_worker(store_path, codes, loads, present, ctx, caps, shape_ids=None):
     """(code -> capped container | _SKIPPED | exception) for this worker's file rules."""
     load_rules()
     by_code = {spec.code: spec for spec in file_rules()}
     store = _open_readonly(store_path, loads)
     try:
         view = FeedView(store, loads, present)
+        if shape_ids is not None:
+            shape_points.restrict_to(view, shape_ids)
         results = {}
         for code in codes:
             produced = NoticeContainer(*caps)
@@ -152,11 +159,10 @@ def _entity_ranges(store_path: Path, loads: Mapping[str, TableLoad], workers: in
                 ranges.append((name, None, None))
                 continue
             low, high = bounds
-            rows = store.count(name)
-            if rows < _SPLIT_THRESHOLD_ROWS:
+            pieces = piece_count(store.count(name), workers, _SPLIT_THRESHOLD_ROWS)
+            if pieces == 1:
                 ranges.append((name, None, None))
                 continue
-            pieces = min(workers * 2, max(2, rows // _SPLIT_THRESHOLD_ROWS))
             step = (high - low + 1) // pieces or 1
             starts = list(range(low, high + 1, step))[:pieces]
             for index, start in enumerate(starts):
@@ -165,6 +171,60 @@ def _entity_ranges(store_path: Path, loads: Mapping[str, TableLoad], workers: in
         return ranges
     finally:
         store.close()
+
+
+class _FileTask(NamedTuple):
+    codes: list[str]
+    shape_ids: list[str] | None = None
+
+
+def _shape_slices(
+    store_path: Path, loads: Mapping[str, TableLoad], present: frozenset[str], workers: int
+) -> list[list[str]]:
+    store = _open_readonly(str(store_path), loads)
+    try:
+        rows_walked = store.count("shapes.txt") + store.count("stop_times.txt")
+        pieces = piece_count(rows_walked, workers, _SPLIT_THRESHOLD_ROWS)
+        if pieces == 1:
+            return []
+        order = shape_points.shape_order(FeedView(store, loads, present))
+        return contiguous_slices(order, pieces)
+    except Exception:  # noqa: BLE001
+        return []
+    finally:
+        store.close()
+
+
+def _file_tasks(
+    store_path: Path,
+    units: list[list[str]],
+    loads: Mapping[str, TableLoad],
+    present: frozenset[str],
+    workers: int,
+) -> list[_FileTask]:
+    slices = _shape_slices(store_path, loads, present, workers)
+    if len(slices) < 2:
+        return [_FileTask(unit) for unit in units]
+    matching = [unit for unit in units if set(unit) <= set(SHAPE_MATCHING_RULES)]
+    slowest, *others = [_FileTask(unit) for unit in units if unit not in matching]
+    pieces = [_FileTask(unit, shape_ids) for unit in matching for shape_ids in slices]
+    return [slowest, *pieces, *others]
+
+
+def _continued(earlier, later):
+    for outcome in (earlier, later):
+        if not isinstance(outcome, NoticeContainer):
+            return outcome
+    earlier.merge(later)
+    return earlier
+
+
+def _merged_by_code(results):
+    merged = {}
+    for result in results:
+        for code, outcome in result.items():
+            merged[code] = _continued(merged[code], outcome) if code in merged else outcome
+    return merged
 
 
 def run_rules_parallel(
@@ -192,7 +252,10 @@ def run_rules_parallel(
         )
         pending_files = pool.starmap_async(
             _file_worker,
-            [(str(store_path), unit, loads, present, ctx, caps) for unit in units],
+            [
+                (str(store_path), task.codes, loads, present, ctx, caps, task.shape_ids)
+                for task in _file_tasks(store_path, units, loads, present, workers)
+            ],
             chunksize=1,
         )
         entity_results = pending_entities.get()
@@ -201,9 +264,7 @@ def run_rules_parallel(
     merged_ranges = {}
     for result in entity_results:
         merged_ranges.update(result)
-    merged_rules = {}
-    for result in file_results:
-        merged_rules.update(result)
+    merged_rules = _merged_by_code(file_results)
 
     # Replays, in the sequential orders: tables sorted with each table's ranges in
     # ascending row order, then file rules in registry order, failures included at
