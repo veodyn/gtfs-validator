@@ -221,9 +221,10 @@ def test_a_split_worker_setup_failure_is_carried_not_raised():
     # the sequential reload, never escape through pool.starmap.
     from gtfs_validator.split_load import split_worker
 
-    load, tagged, failure = split_worker(
+    load, tagged, failure, stored_count = split_worker(
         "/nonexistent/feed.zip", "stop_times.txt", 2, 0, "/nonexistent/dir/w.db", "", (10, 10)
     )
     assert load is None
     assert tagged == []
     assert failure is not None
+    assert stored_count == 0

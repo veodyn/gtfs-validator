@@ -120,7 +120,7 @@ def test_split_workers_reproduce_the_sequential_load(tmp_path):
     workers = 3
     streams, stored = [], []
     for index in range(workers):
-        load, tagged, failure = split_worker(
+        load, tagged, failure, _ = split_worker(
             str(feed_path),
             "stop_times.txt",
             workers,

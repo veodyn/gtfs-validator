@@ -168,9 +168,18 @@ def _load_table(
     )
     stored = _CountedRows(_typed_rows(schema, rows, notices, country_code, load))
     store.insert_rows(schema, stored)
-    if stored.count == 0 and load.is_indexable and schema.presence is Presence.REQUIRED:
-        notices.add(Notice("empty_required_file", Severity.ERROR, {"filename": schema.filename}))
+    empty = _empty_required_notice(schema, stored.count, load)
+    if empty is not None:
+        notices.add(empty)
     return load
+
+
+def _empty_required_notice(
+    schema: TableSchema, stored_count: int, load: TableLoad
+) -> Notice | None:
+    if stored_count == 0 and load.is_indexable and schema.presence is Presence.REQUIRED:
+        return Notice("empty_required_file", Severity.ERROR, {"filename": schema.filename})
+    return None
 
 
 class _CountedRows:
