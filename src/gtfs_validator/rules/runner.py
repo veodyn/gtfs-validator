@@ -8,11 +8,11 @@ rule that wants to reason about a failed row cannot, by design.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 from gtfs_validator.context import Context
 from gtfs_validator.error_ids import AppError, CarriedFailure
-from gtfs_validator.notices import Notice, NoticeContainer, Severity
+from gtfs_validator.notices import LoadPlace, LoadStage, Notice, NoticeContainer, Severity
 from gtfs_validator.rules._shared.scan_hub import run_scan
 from gtfs_validator.rules.feedview import DependencyFailed, FeedView
 from gtfs_validator.rules.registry import (
@@ -89,13 +89,11 @@ def run_rules(
         ]
         if not specs:
             continue
-        for entity in store.rows(filename):
-            for spec in specs:
-                try:
-                    for notice in spec.func(entity, ctx):
-                        notices.add(notice)
-                except Exception as exc:  # noqa: BLE001 - reported, not swallowed
-                    _report_failure(system_errors, spec, exc)
+        found = notices.empty_with_same_caps()
+        try:
+            _run_entity_rules(store.rows(filename), specs, ctx, found, system_errors)
+        finally:
+            notices.merge_at(LoadPlace(filename, LoadStage.ENTITY), found)
 
     # File rules run after the entity pass, matching upstream's order: the
     # loader validates entities as it reads them and the multi-file validators
@@ -130,6 +128,22 @@ def run_rules(
             _report_failure(system_errors, file_spec, exc)
             continue
         notices.merge(produced)
+
+
+def _run_entity_rules(
+    rows: Iterable[dict],
+    specs: list[RuleSpec],
+    ctx: Context,
+    found: NoticeContainer,
+    system_errors: NoticeContainer | None,
+) -> None:
+    for entity in rows:
+        for spec in specs:
+            try:
+                for notice in spec.func(entity, ctx):
+                    found.add(notice)
+            except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+                _report_failure(system_errors, spec, exc)
 
 
 def _report_failure(system_errors: NoticeContainer | None, spec: RuleSpec, exc: Exception) -> None:

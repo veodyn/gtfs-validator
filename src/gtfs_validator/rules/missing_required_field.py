@@ -26,7 +26,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from gtfs_validator.context import Context
-from gtfs_validator.notices import Notice, Severity
+from gtfs_validator.notices import LoadPlace, LoadStage, Notice, Severity
 from gtfs_validator.rules._shared import continuous_stopping, translation_routes, translations
 from gtfs_validator.rules._shared.conditional_agency_id import (
     FARE_LEG_JOIN_RULES,
@@ -49,11 +49,14 @@ REQUIRED_IDS = ("from_stop_id", "to_stop_id")
 REQUIRED_TRIP_IDS = ("from_trip_id", "to_trip_id")
 
 
-def _missing(filename: str, row_number: int, field_name: str) -> Notice:
+def _missing(
+    filename: str, row_number: int, field_name: str, stage: LoadStage | None = None
+) -> Notice:
     return Notice(
         "missing_required_field",
         Severity.ERROR,
         {"filename": filename, "csvRowNumber": row_number, "fieldName": field_name},
+        None if stage is None else LoadPlace(filename, stage),
     )
 
 
@@ -94,7 +97,7 @@ def _fare_leg_join_stops(feed) -> Iterator[Notice]:
 
 def _min_transfer_time(feed) -> Iterator[Notice]:
     for row in rows_missing_min_transfer_time(feed):
-        yield _missing(FILENAME, row["_row_number"], MIN_TRANSFER_TIME)
+        yield _missing(FILENAME, row["_row_number"], MIN_TRANSFER_TIME, LoadStage.ENTITY)
 
 
 def _transfer_stop_ids(feed) -> Iterator[Notice]:
@@ -105,12 +108,12 @@ def _transfer_stop_ids(feed) -> Iterator[Notice]:
             continue
         for field in REQUIRED_IDS:
             if row.get(field) is None:
-                yield _missing(FILENAME, row["_row_number"], field)
+                yield _missing(FILENAME, row["_row_number"], field, LoadStage.TABLE)
 
 
 def _stop_time_geography(feed) -> Iterator[Notice]:
     for row in _stop_times_naming_no_geography(feed):
-        yield _missing(STOP_TIMES, row["_row_number"], "stop_id")
+        yield _missing(STOP_TIMES, row["_row_number"], "stop_id", LoadStage.ENTITY)
 
 
 def _stop_times_naming_no_geography(feed) -> Iterator[dict]:
