@@ -10,34 +10,32 @@ rule's to report.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Container, Iterator
 
 from gtfs_validator.context import Context
+from gtfs_validator.javahash import hashmap_order
 from gtfs_validator.notices import Notice, Severity
 from gtfs_validator.rules.registry import file_rule
 
 # GtfsPathwayMode.ELEVATOR.
 ELEVATOR = 5
+ENDS = ("from_stop_id", "to_stop_id")
 
 
 @file_rule(code="missing_level_id", severity=Severity.ERROR)
 def check(feed, ctx: Context) -> Iterator[Notice]:
-    endpoints: set[str] = set()
-    for pathway in feed.rows("pathways.txt"):
-        if pathway.get("pathway_mode") != ELEVATOR:
-            continue
-        for end in ("from_stop_id", "to_stop_id"):
-            stop_id = pathway.get(end)
-            if stop_id is not None:
-                endpoints.add(stop_id)
+    endpoints = dict.fromkeys(
+        pathway.get(end) or ""
+        for pathway in feed.rows("pathways.txt")
+        if pathway.get("pathway_mode") == ELEVATOR
+        for end in ENDS
+    )
     if not endpoints:
         return
-    # Walked in stops.txt order rather than the set's, so the output is deterministic
-    # where upstream's HashSet iteration is not. The harness compares samples as a
-    # sorted multiset, so order is not part of the contract either way.
-    for stop in feed.rows("stops.txt"):
-        stop_id = stop.get("stop_id")
-        if stop_id not in endpoints or stop.get("level_id") is not None:
+    first_stops = _first_stop_by_id(feed, endpoints)
+    for stop_id in hashmap_order(endpoints):
+        stop = first_stops.get(stop_id)
+        if stop is None or stop.get("level_id") is not None:
             continue
         yield Notice(
             "missing_level_id",
@@ -50,3 +48,12 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
                 "stopName": stop.get("stop_name") or "",
             },
         )
+
+
+def _first_stop_by_id(feed, wanted: Container[str]) -> dict[str, dict]:
+    found: dict[str, dict] = {}
+    for stop in feed.rows("stops.txt"):
+        stop_id = stop.get("stop_id")
+        if stop_id in wanted:
+            found.setdefault(stop_id, stop)
+    return found
