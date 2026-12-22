@@ -30,6 +30,7 @@ from collections.abc import Iterator
 from gtfs_validator.context import Context
 from gtfs_validator.notices import Notice, Severity
 from gtfs_validator.rules._shared import travel_speed
+from gtfs_validator.rules._shared.travel_speed_screen import FAR_THRESHOLD_KM
 from gtfs_validator.rules.registry import file_rule
 
 CODE = "fast_travel_between_far_stops"
@@ -66,7 +67,7 @@ def _scan(feed, stops, group) -> Iterator[Notice]:
             start_stop = stops.get(start.get(travel_speed.STOP_ID) or "")
             if start_stop is None:
                 return
-            if distance > travel_speed.FAR_THRESHOLD_KM:
+            if distance > FAR_THRESHOLD_KM:
                 yield from _notices(
                     feed, group, start_index, start_stop, end_index, end_stop, speed, distance
                 )

@@ -11,13 +11,20 @@ composed: trips into groups by trip id, then groups into output by fingerprint.
 
 from __future__ import annotations
 
+import pytest
+
 from fasttravel import T0800, feed, stop, stop_time, trip
-from gtfs_validator.rules._shared import travel_speed
+from gtfs_validator.rules._shared import travel_speed, travel_speed_screen
 
 # Ten trips. TK1 and TK2 call at the same stop and so share a group; every other trip calls at
 # its own and is a group of one. Nine groups from ten trips, which is the shape that makes both
 # orderings observable at once.
 TRIP_IDS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "TK1", "TK2", "TL"]
+
+
+@pytest.fixture(autouse=True)
+def every_group_may_report(monkeypatch):
+    monkeypatch.setattr(travel_speed_screen.SpeedScreen, "may_report", lambda *_: True)
 
 
 def stop_id_for(trip_id: str) -> str:

@@ -20,6 +20,11 @@ class RowShape:
         prefix = f"{alias}." if alias else ""
         return ", ".join(f"{prefix}{quote_identifier(name)}" for name in self.names)
 
+    def select_columns(self, names: Sequence[str]) -> str:
+        return ", ".join(
+            quote_identifier(name) if name in self.names else "NULL" for name in names
+        )
+
     def full_rows(self, narrow_rows: Iterator[tuple]) -> Iterator[dict]:
         blank_row = self._template.copy
         names = self.names

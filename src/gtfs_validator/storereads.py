@@ -10,6 +10,8 @@ column, all of which lean on the same composite `(column, _row_number)` index th
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
+from itertools import groupby
+from operator import itemgetter
 
 from gtfs_validator.storecodec import ROW_NUMBER_COLUMN, quote_identifier
 from gtfs_validator.storerows import RowReads
@@ -214,3 +216,20 @@ class GroupedReads(RowReads):
             batch.append(row)
         if batch:
             yield current, batch
+
+    def values_grouped_by(
+        self, filename: str, column: str, wanted: Sequence[str]
+    ) -> Iterator[tuple[object, list[tuple]]]:
+        if filename not in self._schemas:
+            return
+        self.create_index(filename, column)
+        quoted = quote_identifier(column)
+        selected = self._shape(filename).select_columns(wanted)
+        cursor = self._connection.cursor()
+        cursor.row_factory = None
+        cursor.execute(
+            f"SELECT {quoted}, {selected} FROM {quote_identifier(filename)} "  # noqa: S608
+            f"WHERE {quoted} IS NOT NULL ORDER BY {quoted}, {ROW_NUMBER_COLUMN}"
+        )
+        for key, rows in groupby(cursor, key=itemgetter(0)):
+            yield key, [row[1:] for row in rows]

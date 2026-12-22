@@ -199,6 +199,13 @@ class FeedView:
             raise DependencyFailed(filename)
         return self._store.rows_grouped_by(filename, column)
 
+    def values_grouped_by(
+        self, filename: str, column: str, wanted: Sequence[str]
+    ) -> Iterator[tuple[object, list[tuple]]]:
+        if self.dependency_failed(filename):
+            raise DependencyFailed(filename)
+        return self._store.values_grouped_by(filename, column, wanted)
+
     def entity_rows(self, filename: str) -> Iterator[dict]:
         """A table's surviving rows even when its load failed.
 

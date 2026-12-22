@@ -111,3 +111,18 @@ def test_distinct_counts_skip_empty_and_missing_values(store):
     assert store.count_distinct_non_empty(STOP_TIMES, "trip_id") == 2
     assert store.count_distinct_non_empty(STOP_TIMES, "stop_id") == 1
     assert store.count_distinct_non_empty("shapes.txt", "shape_id") == 0
+
+
+def test_values_grouped_by_gives_the_wanted_columns_and_nulls_for_undeclared_ones(store):
+    store.declare_columns(STOP_TIMES, ["trip_id", "stop_sequence", "arrival_time"])
+    grouped = store.values_grouped_by(
+        STOP_TIMES, "trip_id", ("arrival_time", "stop_id", "stop_sequence")
+    )
+    assert list(grouped) == [
+        ("T1", [(60, None, 1), (None, None, 2)]),
+        ("T2", [(None, None, 1)]),
+    ]
+
+
+def test_values_grouped_by_is_empty_for_a_table_never_loaded(store):
+    assert list(store.values_grouped_by("trips.txt", "trip_id", ("route_id",))) == []

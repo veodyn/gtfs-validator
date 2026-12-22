@@ -31,6 +31,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from gtfs_validator.notices import LoadPlace, LoadStage, Notice, NoticeContainer, Severity
+from gtfs_validator.rules.parallel_partition import HOT_INDEXES
 from gtfs_validator.schema import FieldType, TableSchema
 from gtfs_validator.store import ROW_NUMBER_COLUMN, FeedStore, quote_identifier
 from gtfs_validator.table_status import TableLoad
@@ -119,12 +120,15 @@ def _check_duplicate_keys(store: FeedStore, schema: TableSchema, notices: Notice
     # raw columns instead put a blank transfer_count in a different group from an explicit
     # 0 and missed a duplicate the jar reports.
     types = {field.name: field.type for field in schema.fields}
-    grouped_on = ", ".join(
+    compared = [
         f"COALESCE({quote_identifier(name)}, {_key_default(types[name])})"
         if not single_column
         else quote_identifier(name)
         for name in key
-    )
+    ]
+    grouped_on = ", ".join(compared)
+    if (schema.filename, key[0]) in HOT_INDEXES and not single_column:
+        where = _where_the_key_repeats(store, schema.filename, key[0], compared[1:])
     # The notice describes the group's *first* row, so its raw values have to come back
     # too: FIRST_VALUE over the same partition, ordered by row number.
     first_values = ", ".join(
@@ -163,6 +167,20 @@ def _check_duplicate_keys(store: FeedStore, schema: TableSchema, notices: Notice
                 LoadPlace(schema.filename, LoadStage.INDEX),
             )
         )
+
+
+def _where_the_key_repeats(
+    store: FeedStore, filename: str, leading_column: str, compared_after_it: list[str]
+) -> str:
+    store.create_index(filename, leading_column)
+    table, leading = quote_identifier(filename), quote_identifier(leading_column)
+    unset = store.query(f"SELECT 1 FROM {table} WHERE {leading} IS NULL LIMIT 1")  # noqa: S608
+    if next(unset, None):
+        return ""
+    return (
+        f"WHERE {leading} IN (SELECT {leading} FROM {table} "  # noqa: S608
+        f"GROUP BY {', '.join([leading, *compared_after_it])} HAVING COUNT(*) > 1) "
+    )
 
 
 def _check_cardinality(store: FeedStore, schema: TableSchema, notices: NoticeContainer) -> None:

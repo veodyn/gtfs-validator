@@ -39,7 +39,7 @@ An early reading of "about twice as fast" was the machine's load average and not
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 
 STOP_TIMES = "stop_times.txt"
 TRIP_ID = "trip_id"
@@ -102,11 +102,20 @@ def stream_trips(feed) -> Iterator[tuple[str, list[dict]]]:
     """Every trip and its rows, one trip resident at a time, in no order worth relying on.
 
     The order is the store's cheapest, which is by trip id. A caller whose output order matters
-    has to sort what it collects by the rank `trip_ids` gives, and both of this helper's
-    callers do exactly that.
+    has to sort what it collects by the rank `trip_ids` gives.
     """
     for trip_id, rows in feed.rows_grouped_by(STOP_TIMES, TRIP_ID):
         yield trip_id, _sorted(rows)
+
+
+def stream_values(feed, wanted: Sequence[str]) -> Iterator[tuple[str, list[tuple]]]:
+    for trip_id, rows in feed.values_grouped_by(STOP_TIMES, TRIP_ID, (SEQUENCE, *wanted)):
+        rows.sort(key=_sequence_or_zero)
+        yield trip_id, [row[1:] for row in rows]
+
+
+def _sequence_or_zero(row: tuple) -> int:
+    return row[0] or 0
 
 
 def _sorted(rows: list[dict]) -> list[dict]:
