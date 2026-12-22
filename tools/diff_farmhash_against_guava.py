@@ -159,11 +159,7 @@ def main() -> int:
         ]
         expected = _run_oracle(args.jar, "trip", lines, work)
         for (route_id, stop_times), want in zip(trips, expected, strict=True):
-            rows = [
-                {"stop_id": stop_id, "arrival_time": arrival, "departure_time": departure}
-                for stop_id, arrival, departure in stop_times
-            ]
-            got = trip_fingerprint(route_id, rows)
+            got = trip_fingerprint(route_id, stop_times)
             if got != want:
                 failures += 1
                 print(

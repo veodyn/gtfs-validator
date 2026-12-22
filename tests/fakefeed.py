@@ -198,6 +198,10 @@ class FakeFeed:
                 grouped.setdefault(row[column], []).append(row)
         return iter(sorted(grouped.items()))
 
+    def values_grouped_by(self, filename: str, column: str, wanted):
+        for key, rows in self.rows_grouped_by(filename, column):
+            yield key, [tuple(row.get(name) for name in wanted) for row in rows]
+
     def has_column(self, filename: str, column: str) -> bool:
         """True when any row of the fake table carries the key.
 

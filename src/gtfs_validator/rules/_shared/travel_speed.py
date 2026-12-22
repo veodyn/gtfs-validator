@@ -22,14 +22,23 @@ Two details of the byte stream are Java's rather than Python's, and both change 
 
 from __future__ import annotations
 
+import struct
+from array import array
+from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 
-from gtfs_validator.farmhash import Hasher
+from gtfs_validator.farmhash import fingerprint64
 from gtfs_validator.javahash import long_multimap_order, multimap_order
 from gtfs_validator.javatext import utf16_length
 from gtfs_validator.rules._shared import stop_coordinates, stop_time_trips
 from gtfs_validator.rules._shared.render import hhmmss
-from gtfs_validator.s2earth import distance_meters
+from gtfs_validator.rules._shared.travel_speed_screen import (
+    SECONDS_PER_HOUR,
+    SpeedScreen,
+    distance_km,
+    time_between,
+)
 
 ARRIVAL = "arrival_time"
 DEPARTURE = "departure_time"
@@ -38,11 +47,8 @@ SEQUENCE = "stop_sequence"
 TRIPS = "trips.txt"
 ROUTES = "routes.txt"
 
-SECONDS_PER_MINUTE = 60
-SECONDS_PER_HOUR = 3600
-# MAX_DISTANCE_OVER_MAX_SPEED_IN_KMS: under this, a speeding pair is the consecutive code's
-# business and this one stays quiet.
-FAR_THRESHOLD_KM = 10.0
+_INT = struct.Struct("<i")
+_TWO_TIMES = struct.Struct("<ii")
 # getMaxVehicleSpeedKph, keyed by the enum's numbers. The comments are upstream's reasons.
 MAX_SPEED_KPH = {
     0: 100.0,  # light rail: the Houston METRORail reaches 100
@@ -83,7 +89,7 @@ class Group:
 
 
 def analysis(feed) -> tuple[dict[str, dict], list[Group]]:
-    """The stops index and the groups, built once per feed for both rules.
+    """The stops index and the groups either rule could report, built once per feed for both.
 
     Both codes come from one upstream validator that groups the feed's trips once and runs
     both scans over each group. Two rules doing that separately would fingerprint every trip
@@ -98,46 +104,74 @@ def analysis(feed) -> tuple[dict[str, dict], list[Group]]:
 
 def _build(feed) -> tuple[dict[str, dict], list[Group]]:
     stops = stop_coordinates.stops_by_id(feed)
-    trips = _first_by_id(feed, TRIPS, "trip_id")
+    route_of_trip = _routes_by_trip(feed)
     routes = _first_by_id(feed, ROUTES, "route_id")
 
-    # The rank a trip has in the multimap's key order, which is the order its group's members
-    # must end up in. Taken first so the rows below can arrive in any order at all: computing
-    # the fingerprints needs every trip's stop times, and streaming them in the store's own
-    # order costs one table scan where seeking each trip in rank order costs a seek apiece.
-    rank = {
-        trip_id: index
-        for index, trip_id in enumerate(multimap_order(stop_time_trips.trip_ids(feed)))
-    }
-    grouped: dict[int, list[dict]] = {}
-    for trip_id, rows in stop_time_trips.stream_trips(feed):
-        trip = trips.get(trip_id)
-        if trip is None:
-            # `tripTable.byTripId(...).map(...).ifPresent(...)`: a stop time whose trip is not
-            # declared never joins a group. The broken reference is another rule's to report.
+    ordered_ids = multimap_order(stop_time_trips.trip_ids(feed))
+    rank = {trip_id: index for index, trip_id in enumerate(ordered_ids)}
+    screen = SpeedScreen(stops)
+    may_report: set[int] = set()
+    first_rank: dict[int, int] = {}
+    ranks, fingerprints = array("q"), array("q")
+    for trip_id, stop_times in stop_time_trips.stream_values(feed, (STOP_ID, ARRIVAL, DEPARTURE)):
+        if trip_id not in route_of_trip:
             continue
-        fingerprint = trip_fingerprint(trip.get("route_id") or "", rows)
-        grouped.setdefault(fingerprint, []).append(trip)
+        route_id = route_of_trip[trip_id] or ""
+        fingerprint = trip_fingerprint(route_id, stop_times)
+        position = rank[trip_id]
+        ranks.append(position)
+        fingerprints.append(fingerprint)
+        earliest = first_rank.get(fingerprint)
+        if earliest is None or position < earliest:
+            first_rank[fingerprint] = position
+        route = routes.get(route_id)
+        if route is None or fingerprint in may_report:
+            continue
+        stop_ids, arrivals, departures = zip(*stop_times, strict=True)
+        unset_or_midnight = not (all(arrivals) and all(departures))
+        if earliest is not None and not unset_or_midnight:
+            continue
+        if screen.may_report(
+            [stop_id or "" for stop_id in stop_ids],
+            arrivals,
+            departures,
+            max_speed_kph(route.get("route_type")),
+        ):
+            may_report.add(fingerprint)
 
-    for members in grouped.values():
-        members.sort(key=lambda trip: rank[trip["trip_id"]])
-    # `long_multimap_order` needs its keys in the order the multimap was *populated*, since
-    # within a bucket the order is insertion. Upstream populates it while walking trips in the
-    # trip-id map's order, so a fingerprint's position is that of its earliest member. Handing
-    # over `grouped` directly instead hands over the order stop_times.txt streamed in, which
-    # for the seventeen-trip probe reorders three notices: measured, and the only difference
-    # this whole rewrite made to any of 298 probe feeds.
-    populated = sorted(grouped, key=lambda fingerprint: rank[grouped[fingerprint][0]["trip_id"]])
+    members: dict[int, list[int]] = {fingerprint: [] for fingerprint in may_report}
+    for position, fingerprint in zip(ranks, fingerprints, strict=True):
+        if fingerprint in members:
+            members[fingerprint].append(position)
+    if not members:
+        return stops, []
 
     groups = []
-    for fingerprint in long_multimap_order(populated):
-        members = grouped[fingerprint]
-        # All trips in a group share a route id, since the fingerprint covers it.
-        route = routes.get(members[0].get("route_id") or "")
-        if route is None:
+    for fingerprint in long_multimap_order(sorted(first_rank, key=first_rank.__getitem__)):
+        if fingerprint not in members:
             continue
-        groups.append(Group(trips=members, max_speed_kph=max_speed_kph(route.get("route_type"))))
+        trips = _first_trips(feed, [ordered_ids[at] for at in sorted(members[fingerprint])])
+        route = routes[trips[0].get("route_id") or ""]
+        groups.append(Group(trips=trips, max_speed_kph=max_speed_kph(route.get("route_type"))))
     return stops, groups
+
+
+def _routes_by_trip(feed) -> dict[str, str | None]:
+    routes: dict[str, str | None] = {}
+    for row in feed.rows(TRIPS):
+        trip_id = row.get("trip_id")
+        if trip_id is not None:
+            routes.setdefault(trip_id, row.get("route_id"))
+    return routes
+
+
+def _first_trips(feed, trip_ids: list[str]) -> list[dict]:
+    trips = []
+    for start in range(0, len(trip_ids), stop_time_trips.BATCH_TRIPS):
+        batch = trip_ids[start : start + stop_time_trips.BATCH_TRIPS]
+        found = feed.rows_for_keys(TRIPS, "trip_id", batch)
+        trips += [found[trip_id][0] for trip_id in batch]
+    return trips
 
 
 def scan_rows(feed, stops: dict[str, dict], group: Group) -> tuple[list[dict], list[float]]:
@@ -178,11 +212,6 @@ def coordinates(stops: dict[str, dict], row: dict) -> tuple[float, float] | None
     return stop_coordinates.optional_coordinates_of(stops, row.get(STOP_ID) or "")
 
 
-def distance_km(first: tuple[float, float], second: tuple[float, float]) -> float:
-    """`S2Earth.getDistanceKm`, which is the metre distance divided by 1000."""
-    return distance_meters(first[0], first[1], second[0], second[1]) / 1000.0
-
-
 def hop_distances(stops: dict[str, dict], rows: list[dict]) -> list[float]:
     """`findDistancesKmBetweenStops`, including the two asymmetries it carries.
 
@@ -203,21 +232,6 @@ def hop_distances(stops: dict[str, dict], rows: list[dict]) -> list[float]:
     return distances
 
 
-def time_between(arrival: int, departure: int) -> int:
-    """`getTimeBetweenStops`, whose two adjustments are both upstream's.
-
-    Time that does not advance becomes a minute, which avoids dividing by zero and reporting a
-    negative speed. Times that both land on a whole minute get a minute added, because a
-    scheduling system writing minute resolution leaves up to 30 seconds of error either side.
-    """
-    elapsed = arrival - departure
-    if elapsed <= 0:
-        return SECONDS_PER_MINUTE
-    if arrival % SECONDS_PER_MINUTE == 0 and departure % SECONDS_PER_MINUTE == 0:
-        elapsed += SECONDS_PER_MINUTE
-    return elapsed
-
-
 def speed_kph(distance: float, start: dict, end: dict) -> float:
     """`getSpeedKphBetweenStops`: the distance over the time from one departure to the next
     arrival, which excludes however long the vehicle stands at the first stop."""
@@ -231,19 +245,18 @@ def seconds(row: dict, column: str) -> int:
     return row.get(column) or 0
 
 
-def trip_fingerprint(route_id: str, stop_times: list[dict]) -> int:
+def trip_fingerprint(route_id: str, stop_times: Sequence[tuple]) -> int:
     """`TripAndStopTimes.tripFprint()`, in the order Guava's `Hasher` was fed."""
-    hasher = Hasher()
-    hasher.put_int(utf16_length(route_id))
-    hasher.put_unencoded_chars(route_id)
-    hasher.put_int(len(stop_times))
-    for stop_time in stop_times:
-        stop_id = stop_time.get("stop_id") or ""
-        hasher.put_int(utf16_length(stop_id))
-        hasher.put_unencoded_chars(stop_id)
-        hasher.put_int(seconds(stop_time, ARRIVAL))
-        hasher.put_int(seconds(stop_time, DEPARTURE))
-    return hasher.hash()
+    parts = [_counted_chars(route_id), _INT.pack(len(stop_times))]
+    for stop_id, arrival, departure in stop_times:
+        parts.append(_counted_chars(stop_id or ""))
+        parts.append(_TWO_TIMES.pack(arrival or 0, departure or 0))
+    return fingerprint64(b"".join(parts))
+
+
+@lru_cache(maxsize=1 << 16)
+def _counted_chars(value: str) -> bytes:
+    return _INT.pack(utf16_length(value)) + value.encode("utf-16-le")
 
 
 def pair_context(

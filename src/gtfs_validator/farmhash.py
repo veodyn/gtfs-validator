@@ -31,6 +31,7 @@ K1 = 0xB492B66FBE98F273
 K2 = 0x9AE16A3B2F90404F
 # hashLength65Plus starts from this rather than taking a seed: Fingerprint64 is seedless.
 _SEED = 81
+_BLOCK = struct.Struct("<8Q")
 
 
 def _rotate_right(value: int, bits: int) -> int:
@@ -151,25 +152,36 @@ def _hash_length_65_plus(data: bytes) -> int:
     w = (0, 0)
     x = (x * K2 + _load64(data, 0)) & _MASK
 
-    offset = 0
-    # Leaves between 1 and 64 bytes for the tail, which is re-read from `last64` below and so
-    # overlaps what the loop already consumed whenever the length is not a multiple of 64.
     end = ((length - 1) // 64) * 64
     last64 = end + ((length - 1) & 63) - 63
-    while True:
-        x = (_rotate_right((x + y + v[0] + _load64(data, offset + 8)) & _MASK, 37) * K1) & _MASK
-        y = (_rotate_right((y + v[1] + _load64(data, offset + 48)) & _MASK, 42) * K1) & _MASK
-        x ^= w[1]
-        y = (y + v[0] + _load64(data, offset + 40)) & _MASK
-        z = (_rotate_right((z + w[0]) & _MASK, 33) * K1) & _MASK
-        v = _weak_hash_length_32(data, offset, (v[1] * K1) & _MASK, (x + w[0]) & _MASK)
-        w = _weak_hash_length_32(
-            data, offset + 32, (z + w[1]) & _MASK, (y + _load64(data, offset + 16)) & _MASK
-        )
+    v0, v1 = v
+    w0, w1 = w
+    for d0, d1, d2, d3, d4, d5, d6, d7 in _BLOCK.iter_unpack(memoryview(data)[:end]):
+        x = (x + y + v0 + d1) & _MASK
+        x = ((x >> 37 | x << 27) & _MASK) * K1 & _MASK ^ w1
+        y = (y + v1 + d6) & _MASK
+        y = (((y >> 42 | y << 22) & _MASK) * K1 + v0 + d5) & _MASK
+        z = (z + w0) & _MASK
+        z = ((z >> 33 | z << 31) & _MASK) * K1 & _MASK
+
+        carried = (v1 * K1 + d0) & _MASK
+        turned = (x + w0 + carried + d3) & _MASK
+        summed = (carried + d1 + d2) & _MASK
+        v0 = (summed + d3) & _MASK
+        v1 = (
+            (turned >> 21 | turned << 43) + ((summed >> 44 | summed << 20) & _MASK) + carried
+        ) & _MASK
+
+        carried = (z + w1 + d4) & _MASK
+        turned = (y + d2 + carried + d7) & _MASK
+        summed = (carried + d5 + d6) & _MASK
+        w0 = (summed + d7) & _MASK
+        w1 = (
+            (turned >> 21 | turned << 43) + ((summed >> 44 | summed << 20) & _MASK) + carried
+        ) & _MASK
         x, z = z, x
-        offset += 64
-        if offset == end:
-            break
+    v = (v0, v1)
+    w = (w0, w1)
 
     multiplier = (K1 + ((z & 0xFF) << 1)) & _MASK
     offset = last64

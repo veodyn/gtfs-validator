@@ -89,7 +89,7 @@ def test_a_non_bmp_id_counts_two_code_units():
     The fingerprint disagreed with Guava on every trip holding one until this was fixed, and
     the two spellings differ only in the integer written before the characters.
     """
-    rows = [{"stop_id": "🚉", "arrival_time": 0, "departure_time": 0}]
+    rows = [("🚉", 0, 0)]
     hasher = Hasher()
     hasher.put_int(0).put_unencoded_chars("").put_int(1)
     hasher.put_int(2).put_unencoded_chars("🚉").put_int(0).put_int(0)
