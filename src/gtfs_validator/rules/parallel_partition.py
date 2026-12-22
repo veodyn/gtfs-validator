@@ -7,27 +7,12 @@ it touches a row or a notice, so it cannot move output, only speed.
 
 from __future__ import annotations
 
-# Rules that share a cached derivation (`feed.cache`) must land in the same worker,
-# or the derivation reruns once per worker that touches the cohort: the first
-# round-robin split scattered the four stop-to-shape codes across four workers and
-# each of them walked every shape. Grouping only moves speed, never output; codes
-# absent from every cohort are singletons. Built by grepping each `_shared` module
-# with a cache for its importers; keep in step when a rule joins a cached helper.
-CACHE_COHORTS = (
-    # One cohort, not two: the shape-distance rules share `shape_points.by_shape`
-    # with the stop-to-shape walk, and a review measured the grouped shapes scan
-    # repeating across workers when they were split. The cheap `trip_ids` cache is
-    # deliberately NOT merged the same way: fusing all its consumers would build
-    # one serial mega-cohort, and re-deriving it is a single indexed scan.
+RULES_SHARING_ONE_DERIVATION = (
     (
         "stop_has_too_many_matches_for_shape",
         "stop_too_far_from_shape",
         "stops_match_shape_out_of_order",
         "stop_too_far_from_shape_using_user_distance",
-        "decreasing_shape_distance",
-        "equal_shape_distance_same_coordinates",
-        "equal_shape_distance_diff_coordinates",
-        "equal_shape_distance_diff_coordinates_distance_below_threshold",
     ),
     ("fast_travel_between_consecutive_stops", "fast_travel_between_far_stops"),
     (
@@ -48,10 +33,6 @@ CACHE_COHORTS = (
         "feed_valid_beyond_total_service_window",
         "service_window_outside_feed_period",
         "service_extends_far_in_the_future",
-    ),
-    (
-        "stop_time_with_only_arrival_or_departure_time",
-        "stop_time_with_arrival_before_previous_departure_time",
     ),
     (
         "missing_required_field",
@@ -95,31 +76,42 @@ HOT_INDEXES = (
 )
 
 
-def cohort_parts(codes: list[str], workers: int) -> list[list[str]]:
-    """Partition file-rule codes with each cache cohort kept whole.
+SLOWEST_FIRST_ON_REAL_FEEDS = (
+    "stop_has_too_many_matches_for_shape",
+    "fast_travel_between_consecutive_stops",
+    "stop_time_with_arrival_before_previous_departure_time",
+    "stop_time_with_only_arrival_or_departure_time",
+    "too_many_consecutive_stop_times_with_same_time",
+    "missing_trip_edge",
+    "location_with_unexpected_stop_time",
+    "trip_headsign_matches_intermediate_stop",
+    "block_trips_with_overlapping_stop_times",
+    "duplicate_trips",
+    "transfer_with_suspicious_mid_trip_in_seat",
+    "trip_distance_exceeds_shape_distance",
+    "trip_distance_exceeds_shape_distance_below_threshold",
+    "trip_with_shape_dist_traveled_but_no_shape_distances",
+    "decreasing_shape_distance",
+    "equal_shape_distance_same_coordinates",
+    "equal_shape_distance_diff_coordinates",
+    "equal_shape_distance_diff_coordinates_distance_below_threshold",
+    "point_near_origin",
+    "point_near_pole",
+    "unused_shape",
+    "single_shape_point",
+    "decreasing_or_equal_stop_time_distance",
+    "foreign_key_violation",
+    "stop_without_zone_id",
+)
 
-    Cohorts first (largest first), then singleton codes, dealt round-robin over the
-    parts. Every registered code lands in exactly one part; a cohort member that is
-    not registered is simply skipped, so the map cannot strand a future rename.
-    """
+
+def rule_units(codes: list[str]) -> list[list[str]]:
     registered = set(codes)
-    grouped: list[list[str]] = []
-    claimed: set[str] = set()
-    for cohort in CACHE_COHORTS:
-        members = [code for code in cohort if code in registered]
-        if members:
-            grouped.append(members)
-            claimed.update(members)
-    grouped.extend([code] for code in codes if code not in claimed)
-    grouped.sort(key=len, reverse=True)
-    parts: list[list[str]] = [[] for _ in range(min(workers, len(grouped)) or 1)]
-    for position, group in enumerate(grouped):
-        parts[position % len(parts)].extend(group)
-    return [part for part in parts if part]
-
-
-def round_robin(items: list, workers: int) -> list[list]:
-    parts: list[list] = [[] for _ in range(min(workers, len(items)) or 1)]
-    for position, item in enumerate(items):
-        parts[position % len(parts)].append(item)
-    return [part for part in parts if part]
+    shared = [
+        [code for code in group if code in registered] for group in RULES_SHARING_ONE_DERIVATION
+    ]
+    grouped = {code for group in shared for code in group}
+    units = [group for group in shared if group]
+    units += [[code] for code in codes if code not in grouped]
+    rank = {code: position for position, code in enumerate(SLOWEST_FIRST_ON_REAL_FEEDS)}
+    return sorted(units, key=lambda unit: min(rank.get(code, len(rank)) for code in unit))
