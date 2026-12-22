@@ -213,32 +213,50 @@ class ReadInterrupted(Exception):
         self.failure = failure
 
 
-def fill_lines(source: UnivocityInput) -> Iterator[str]:
-    pending: list[str] = []
-    held: str | None = None
-    while True:
-        try:
-            fill = source.next_fill()
-        except JavaStreamError as failure:
-            partial = held if held is not None else "".join(pending)
-            raise ReadInterrupted(partial, source.units, failure) from None
-        if held is not None:
-            yield held
-            held = None
-        if fill is None:
+class FillLines:
+    def __init__(self, source: UnivocityInput) -> None:
+        self._source = source
+        self._within_fill: list[str] = []
+        self._next = 0
+
+    def upcoming(self, count: int) -> list[str]:
+        return self._within_fill[self._next : self._next + count]
+
+    def skip(self, count: int) -> None:
+        self._next += count
+
+    def __iter__(self) -> Iterator[str]:
+        source = self._source
+        pending: list[str] = []
+        held: str | None = None
+        while True:
+            try:
+                fill = source.next_fill()
+            except JavaStreamError as failure:
+                partial = held if held is not None else "".join(pending)
+                raise ReadInterrupted(partial, source.units, failure) from None
+            if held is not None:
+                yield held
+                held = None
+            if fill is None:
+                if pending:
+                    yield "".join(pending)
+                return
+            if "\n" not in fill:
+                pending.append(fill)
+                continue
+            lines = io.StringIO(fill, newline="\n").readlines()
             if pending:
-                yield "".join(pending)
-            return
-        if "\n" not in fill:
-            pending.append(fill)
-            continue
-        lines = io.StringIO(fill, newline="\n").readlines()
-        if pending:
-            lines[0] = "".join(pending) + lines[0]
-        last = lines.pop()
-        if last.endswith("\n"):
-            pending = []
-            held = last
-        else:
-            pending = [last]
-        yield from lines
+                lines[0] = "".join(pending) + lines[0]
+            last = lines.pop()
+            if last.endswith("\n"):
+                pending = []
+                held = last
+            else:
+                pending = [last]
+            self._within_fill = lines
+            self._next = 0
+            while self._next < len(lines):
+                line = lines[self._next]
+                self._next += 1
+                yield line

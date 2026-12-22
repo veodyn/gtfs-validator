@@ -1,15 +1,15 @@
 """Splitting one giant table's parse-and-type across workers.
 
 Every split worker streams the identical full CSV member through `parse_table`,
-which is the C-speed part, but types and stores only the records whose index
+which is the C-speed part, but types and stores only the rows whose number
 falls in its share. Notice ops are tagged with row numbers so the main process
 can merge the workers' streams back into the exact sequential emission order
 and hand them to the plan-11 replay unchanged.
 
 Ownership rules, which are the whole correctness story:
 
-- Record ``i`` (0-based count of yielded parsed records) belongs to worker
-  ``i % workers``; only the owner types, stores, and records that record's ops.
+- Row number ``n`` belongs to worker ``n % workers``; only the owner types,
+  stores, and records that row's ops.
 - Parse-level notices are recorded by worker 0 alone, whose parse is the same
   full stream everyone runs. They are tagged with the row number of the *next*
   yielded record, because ``parse_table`` emits them between yields and that is
@@ -25,12 +25,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from gtfs_validator.csvparse import MAX_ROW_NUMBER
+from gtfs_validator.cleanbatches import MAX_ROW_NUMBER, CleanBatch
 from gtfs_validator.error_ids import carry
 from gtfs_validator.loadops import _RecordingContainer
 from gtfs_validator.schema import load_schemas
 from gtfs_validator.store import FeedStore
 from gtfs_validator.table_status import TableLoad
+from gtfs_validator.typing_columns import RowShare, SchemaTyper
 
 # The tag phases: parse ops sort before typing ops at the same row.
 _PARSE = 0
@@ -127,6 +128,7 @@ def split_worker(
     # finding on plan 13.
     notices = None
     try:
+        share = RowShare(workers, index)
         schema = load_schemas()[table]
         notices = TaggedRecordingContainer(caps, record_parse=index == 0)
         load = TableLoad()
@@ -143,8 +145,9 @@ def split_worker(
                     known_columns=schema.column_names,
                     load=load,
                     max_chars_per_column=schema.max_chars_per_column,
+                    header_typer=SchemaTyper(schema, country_code, share),
                 )
-                shared = _share_rows(parsed, notices, workers, index)
+                shared = _share_rows(parsed, notices, share)
                 stored = _CountedRows(_typed_rows(schema, shared, notices, country_code, load))
                 store.insert_rows(schema, stored)
         finally:
@@ -154,14 +157,13 @@ def split_worker(
     return load, notices.tagged, None, stored.count
 
 
-def _share_rows(parsed, notices, workers: int, index: int):
+def _share_rows(parsed, notices, share: RowShare):
     """Yield only this worker's records, settling parse tags as the stream moves.
 
     `parsed` is `parse_table`'s generator. Ops recorded while the parser
     advances are parse-phase; they settle to the row number of the record that
     pull produced, or past the end when the stream finishes.
     """
-    record_index = 0
     while True:
         mark = notices.parse_mark()
         notices.parse_mode = True
@@ -173,11 +175,15 @@ def _share_rows(parsed, notices, workers: int, index: int):
             return
         finally:
             notices.parse_mode = False
-        notices.settle_parse_tags(mark, row["_row_number"])
-        if record_index % workers == index:
-            notices.typing_row(row["_row_number"])
+        if isinstance(row, CleanBatch):
+            notices.settle_parse_tags(mark, row.first_row_number)
             yield row
-        record_index += 1
+            continue
+        row_number = row["_row_number"]
+        notices.settle_parse_tags(mark, row_number)
+        if share.owns(row_number):
+            notices.typing_row(row_number)
+            yield row
 
 
 __all__ = ["TaggedRecordingContainer", "merge_ops", "split_worker"]

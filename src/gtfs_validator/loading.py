@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from gtfs_validator.cleanbatches import CleanBatch, StoredColumns
 from gtfs_validator.container import GEOJSON_FILE
 from gtfs_validator.csvparse import parse_table
 from gtfs_validator.error_ids import AppError, CarriedFailure, ErrorIds
@@ -25,6 +26,7 @@ from gtfs_validator.notices import Notice, NoticeContainer, Severity
 from gtfs_validator.schema import Presence, TableSchema
 from gtfs_validator.store import ROW_NUMBER_COLUMN, FeedStore
 from gtfs_validator.table_status import TableLoad, TableStatus
+from gtfs_validator.typing_columns import SchemaTyper
 from gtfs_validator.typing_stage import type_row
 
 
@@ -93,17 +95,20 @@ def _required_columns(schema: TableSchema) -> tuple[str, ...]:
 
 def _typed_rows(
     schema: TableSchema,
-    rows: Iterator[dict],
+    rows: Iterator[dict | CleanBatch],
     notices: NoticeContainer,
     country_code: str,
     load: TableLoad,
-) -> Iterator[dict]:
+) -> Iterator[dict | StoredColumns]:
     """Type each row, dropping the ones that failed and recording that they did.
 
     A dropped row is not merely skipped: upstream marks the whole table
     UNPARSABLE_ROWS, which suppresses its key indices entirely. See table_status.
     """
     for row in rows:
+        if isinstance(row, CleanBatch):
+            yield row.stored
+            continue
         typed = type_row(schema, row, notices, country_code)
         if typed is None:
             load.fail(TableStatus.UNPARSABLE_ROWS)
@@ -165,6 +170,7 @@ def _load_table(
         known_columns=schema.column_names,
         load=load,
         max_chars_per_column=schema.max_chars_per_column,
+        header_typer=SchemaTyper(schema, country_code),
     )
     stored = _CountedRows(_typed_rows(schema, rows, notices, country_code, load))
     store.insert_rows(schema, stored)
@@ -183,13 +189,13 @@ def _empty_required_notice(
 
 
 class _CountedRows:
-    def __init__(self, rows: Iterator[dict]) -> None:
+    def __init__(self, rows: Iterator[dict | StoredColumns]) -> None:
         self._rows = rows
         self.count = 0
 
-    def __iter__(self) -> Iterator[dict]:
+    def __iter__(self) -> Iterator[dict | StoredColumns]:
         for row in self._rows:
-            self.count += 1
+            self.count += len(row.row_numbers) if isinstance(row, StoredColumns) else 1
             yield row
 
 
