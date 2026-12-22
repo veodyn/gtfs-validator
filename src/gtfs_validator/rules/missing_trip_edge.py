@@ -26,6 +26,7 @@ from gtfs_validator.context import Context
 from gtfs_validator.javahash import multimap_order
 from gtfs_validator.notices import Notice, Severity
 from gtfs_validator.rules._shared import stop_time_trips
+from gtfs_validator.rules._shared.stop_time_screen import trips_to_check
 from gtfs_validator.rules.registry import file_rule
 
 WINDOW_FIELDS = ("start_pickup_drop_off_window", "end_pickup_drop_off_window")
@@ -37,7 +38,12 @@ def check(feed, ctx: Context) -> Iterator[Notice]:
     # A batch of trips at a time through the shared reader rather than a grouping of the whole
     # table built here. Its key set and its sort are already this rule's: every trip id with a
     # row, and stop_sequence with an unset one sorting as 0.
-    ids = multimap_order(stop_time_trips.trip_ids(feed))
+    wanted = trips_to_check(feed).edge_without_a_time
+    if not wanted:
+        return
+    ids = [
+        trip_id for trip_id in multimap_order(stop_time_trips.trip_ids(feed)) if trip_id in wanted
+    ]
     for trip_id, rows in stop_time_trips.stream_in_order(feed, ids):
         first, last = rows[0], rows[-1]
         for edge in (first, last):

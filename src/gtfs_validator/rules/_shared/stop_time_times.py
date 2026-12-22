@@ -34,7 +34,7 @@ travel-speed rules, and this is its second caller.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 
 from gtfs_validator.javahash import multimap_order
 from gtfs_validator.rules._shared import stop_time_trips
@@ -47,14 +47,16 @@ DEPARTURE = "departure_time"
 _CACHE_KEY = "stop_time_times.trip_ids"
 
 
-def stream_by_trip(feed) -> Iterator[tuple[str, list[dict]]]:
-    """Each trip and its four-field entries, in the multimap's key order.
+def stream_by_trip(feed, wanted: Collection[str]) -> Iterator[tuple[str, list[dict]]]:
+    """Each wanted trip and its four-field entries, in the multimap's key order.
 
     A batch of trips resident, not the table. Both callers walk the trips once in order and
     neither looks back, so a generator is all either needs, and the order is the part that has
     to be right.
     """
-    ids = multimap_order(_trip_ids(feed))
+    if not wanted:
+        return
+    ids = [trip_id for trip_id in multimap_order(_trip_ids(feed)) if trip_id in wanted]
     for trip_id, rows in stop_time_trips.stream_in_order(feed, ids):
         yield trip_id, _entries(rows)
 
