@@ -1,8 +1,7 @@
 """`ShapeToStopMatchingValidator`: one pass over the feed, four notice codes out of it.
 
 The four codes cannot be computed independently. They come out of a single walk that carries state
-across trips and across both matching passes, and two pieces of that state are what makes the walk
-indivisible:
+across trips and across both matching passes:
 
 - **`reported_stop_ids`** suppresses a repeat of the too-far kind for a stop already named, across
   every trip on the shape *and* across both distance passes. So whether the user-distance code

@@ -47,6 +47,10 @@ def shape_order(feed) -> list[str]:
     return ordered
 
 
+def restrict_to(feed, shape_ids: list[str]) -> None:
+    feed.cache[_CACHE_KEY] = shape_ids
+
+
 def shape_points(feed, shape_id: str) -> list[dict]:
     points = [row for row in feed.rows_where(SHAPES, "shape_id", shape_id) if row.get(SEQUENCE) is not None]
     points.sort(key=lambda row: (row[SEQUENCE], row["_row_number"]))
