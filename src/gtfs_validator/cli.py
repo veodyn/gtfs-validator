@@ -237,7 +237,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.stdout:
         print(dumps_json(report, pretty=args.pretty))
-        return EXIT_OK if opened else EXIT_RUNNER
+        return _exit_status(opened, args.fail_on_error, notices)
 
     out = Path(args.output_base)
     write_text(dumps_json(report, pretty=args.pretty), out / args.validation_report_name)
@@ -253,7 +253,10 @@ def main(argv: list[str] | None = None) -> int:
         dumps_json(build_system_errors(system_errors), pretty=args.pretty),
         out / args.system_errors_report_name,
     )
+    return _exit_status(opened, args.fail_on_error, notices)
 
+
+def _exit_status(opened: bool, fail_on_error: bool, notices: NoticeContainer) -> int:
     # Upstream reserves a nonzero exit for a failure of the tool, not of the
     # feed: the v8.0.1 jar exits 0 on a feed carrying ERROR notices, and also on
     # one whose archive opened and whose tables then failed. Only an archive it
@@ -261,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     # 255. Both measured against the jar.
     if not opened:
         return EXIT_RUNNER
-    if args.fail_on_error and notices.has_errors():
+    if fail_on_error and notices.has_errors():
         return 1
     return EXIT_OK
 
