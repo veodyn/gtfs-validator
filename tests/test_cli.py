@@ -79,6 +79,18 @@ def test_fail_on_error_stays_zero_when_only_warnings_fire(tmp_path):
     assert main(argv) == 0
 
 
+def test_stdout_honours_fail_on_error_and_still_prints_the_report(tmp_path, capsys):
+    argv = ["-i", str(error_bearing_feed(tmp_path)), "--stdout", "--fail-on-error"]
+    code = main(argv)
+    report = json.loads(capsys.readouterr().out)
+    assert "missing_required_file" in {n["code"] for n in report["notices"]}
+    assert code == 1
+
+
+def test_stdout_keeps_zero_for_errors_by_default(tmp_path):
+    assert main(["-i", str(error_bearing_feed(tmp_path)), "--stdout"]) == 0
+
+
 def test_report_notices_are_sorted(tmp_path):
     out = tmp_path / "out"
     main(["-i", str(make_feed(tmp_path)), "-o", str(out)])
